@@ -7,6 +7,7 @@ public class PlayerController : MonoBehaviour
 {
     [Header("References")]
     public Transform cameraTransform;
+    public InlandWater water;
 
     [Header("Movement")]
     public float walkSpeed = 3f;
@@ -24,6 +25,7 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         controller = GetComponent<CharacterController>();
+        EnsureAboveTerrain(water != null ? water.terrain : Terrain.activeTerrain);
 
         // Use the camera that is a child of the player if none is set
         if (cameraTransform == null)
@@ -32,6 +34,30 @@ public class PlayerController : MonoBehaviour
         // Hide and lock the mouse cursor to the middle of the screen
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    public void EnsureAboveTerrain(Terrain terrain)
+    {
+        if (terrain == null || terrain.terrainData == null)
+            return;
+
+        Vector3 position = transform.position;
+        Vector3 terrainOrigin = terrain.GetPosition();
+        Vector3 terrainSize = terrain.terrainData.size;
+        Vector3 local = position - terrainOrigin;
+        if (local.x < 0f || local.x > terrainSize.x || local.z < 0f || local.z > terrainSize.z)
+            return;
+
+        var capsule = GetComponent<CharacterController>();
+        float groundHeight = terrainOrigin.y + terrain.SampleHeight(position);
+        float capsuleCenter = transform.TransformVector(capsule.center).y;
+        float capsuleClearance = (capsule.height * 0.5f + capsule.skinWidth) * Mathf.Abs(transform.lossyScale.y);
+        float minimumHeight = groundHeight + capsuleClearance - capsuleCenter;
+        if (position.y < minimumHeight)
+        {
+            position.y = minimumHeight;
+            transform.position = position;
+        }
     }
 
     void Update()
@@ -75,7 +101,9 @@ public class PlayerController : MonoBehaviour
         if (move.sqrMagnitude > 1f) move.Normalize(); // same speed diagonally
 
         float speed = kb.leftShiftKey.isPressed ? runSpeed : walkSpeed;
-        controller.Move(move * (speed * Time.deltaTime));
+        Vector3 displacement = move * (speed * Time.deltaTime);
+        if (water == null || water.AllowsMovement(transform.position, transform.position + displacement))
+            controller.Move(displacement);
 
         // Gravity, so the player follows the terrain down slopes
         if (controller.isGrounded && verticalVelocity < 0f)

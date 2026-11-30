@@ -1,6 +1,6 @@
 # Texture procedurali del terreno di Eco-Warden
 
-Il generatore assegna a ogni punto cinque pesi per prato, erba d'altura, roccia, riva sabbiosa e prato umido. Bioma, quota e pendenza influenzano i pesi. Il rumore di Perlin rende irregolari le transizioni e crea chiazze coerenti fra punti vicini. Il seed `2026` permette di riprodurre la stessa distribuzione e le stesse texture. [Implementazione C#](../Assets/Editor/ForestTerrainGenerator.Materials.cs)
+Il generatore assegna a ogni punto sei pesi per prato, erba d'altura, roccia scura, riva sabbiosa, prato umido e roccia chiara. Quota, pendenza ed esposizione influenzano i pesi. Il rumore di Perlin rende irregolari le transizioni e crea chiazze coerenti fra punti vicini. Il seed `2026` permette di riprodurre la stessa distribuzione e le stesse texture. [Implementazione C#](../Assets/Editor/ForestTerrainGenerator.Materials.cs)
 
 ## Provare e salvare un terreno
 
@@ -40,7 +40,7 @@ B &= 2N(p,o,6.5)-1 \\
 M &= 2N(p,o+(24.1,13.8),17)-1 \\
 F &= 2N(p,o+(6.3,51.7),41)-1 \\
 h^* &= h+18B+7M \\
-s^* &= s+10M+5F
+s^* &= s+7M+4F
 \end{aligned}
 $$
 
@@ -50,12 +50,12 @@ Il disturbo a grande scala sposta soprattutto la transizione in quota. Il rumore
 
 $h_{min}$ è la quota minima del punto e dei quattro campioni a 5 m verso nord, sud, est e ovest. $L=8$ m è la quota dell'acqua. Il peso montano è $K=\mathrm{smoothstep}(130,315,d)$. Il peso del prato umido dipende dalla distanza euclidea $r$ dal centro del lago tramite $Q=1-\mathrm{smoothstep}(35,100,r)$.
 
-$U$ è la quota relativa di erba d'altura, $R$ la propensione alla roccia e $A$ il peso della sabbia. $P$ favorisce la sabbia in prossimità dell'acqua. $W$ indica la frazione di erba umida fra gli strati erbosi.
+$U$ è la frazione di erba più secca, $R$ la propensione alla roccia e $A$ il peso della sabbia. $P$ favorisce la sabbia in prossimità dell'acqua. $W$ indica la frazione di erba umida fra gli strati erbosi. L'esposizione $E=0.5n_x-0.8660254n_z$ è il prodotto scalare tra la componente orizzontale della normale al terreno e la direzione verso la luce della scena. Il contributo è quasi nullo sul piano e cresce sui versanti orientati verso la luce.
 
 $$
 \begin{aligned}
-U &= \sigma\left(\frac{h^*-27}{7}+0.36\frac{s^*-14}{10}+1.5K\right) \\
-R &= 0.90\,\sigma\left(\frac{h^*-56}{10}+0.65K\right)\sigma\left(\frac{s^*-26}{6}+0.60K\right) \\
+U &= \sigma\left(\frac{h^*-34}{17}+0.65\frac{s^*-14}{12}+0.8K+5.5E\right) \\
+R &= \left(0.34+0.63\,\sigma\left(\frac{h^*-54}{15}+0.45K\right)\right)\sigma\left(\frac{s^*-35}{4.5}+0.35K+0.88E\right) \\
 P &= \sigma\left(\frac{L-h_{min}}{0.55}\right) \\
 D &= 2.45+1.65M+0.95F \\
 A &= 0.93P\,\sigma\left(\frac{L+D-h}{0.8}\right) \\
@@ -64,23 +64,26 @@ W &= Q\,\mathrm{clamp}_{[0,1]}(0.74+0.14M)
 \end{aligned}
 $$
 
-I cinque valori salvati nell'alphamap Unity sono $G(1-W)(1-U)$ per il prato, $G(1-W)U$ per l'erba d'altura, $(1-A)R$ per la roccia, $A$ per la sabbia e $GW$ per il prato umido. La somma è 1 prima della quantizzazione in Unity. I valori `27`, `56` e `26` sono i centri di base delle transizioni. La roccia affiora soprattutto sui versanti alti e ripidi. Il raccordo più ampio del peso montano lascia più spazio all'erba ai piedi delle montagne.
+La frazione di roccia chiara è $C_r=\sigma(8J+1.3M+0.9E)$, dove $J=2N(p,o+(42.8,67.4),3.3)-1$. La frequenza bassa di $J$ fa variare il tipo di roccia su interi gruppi di versanti. Il rumore intermedio e l'esposizione modulano i bordi delle zone.
+
+I sei valori salvati nell'alphamap Unity sono $G(1-W)(1-U)$ per il prato, $G(1-W)U$ per l'erba d'altura, $(1-A)R(1-C_r)$ per la roccia scura, $A$ per la sabbia, $GW$ per il prato umido e $(1-A)RC_r$ per la roccia chiara. La somma è 1 prima della quantizzazione in Unity. La pendenza fa affiorare la roccia anche sulle scarpate basse. L'altitudine aumenta la quantità di roccia disponibile e i pendii più dolci lasciano spazio all'erba. L'esposizione favorisce il tono secco sui versanti al sole.
 
 ## Scelte per le texture
 
 | Strato | Aspetto | Ripetizione sul terreno |
 | --- | --- | --- |
 | Prato | Verde più fresco con chiazze e grana | 10 m |
-| Erba d'altura | Verde più secco, con tonalità paglia | 12 m |
-| Roccia | Grigio caldo, fratture e rilievo più marcato | 16 m |
+| Erba d'altura | Verde oliva più chiaro del prato | 12 m |
+| Roccia scura | Grigio ardesia, fratture e rilievo più marcato | 16 m |
 | Riva | Sabbia ocra a grana fine | 8 m |
 | Prato umido | Verde più scuro e freddo | 9 m |
+| Roccia chiara | Grigio chiaro con trama più fine | 22 m |
 
-Ogni strato usa una mappa colore e una normal map da 256 × 256 pixel. Le immagini combinano tre scale di rumore periodico, con frequenze `4`, `15` e `61` per tassello. La mappa colore interpola fra due colori con pesi `0.48`, `0.34` e `0.18`. Il rilievo usa pesi `0.25`, `0.46` e `0.29`, poi si ottengono le normali dalle differenze fra pixel adiacenti. La roccia aggiunge una componente di frattura derivata dalla scala intermedia.
+Ogni strato usa una mappa colore e una normal map da 256 × 256 pixel. Le immagini combinano tre scale di rumore periodico, con frequenze `4`, `15` e `61` per tassello. La mappa colore interpola fra due colori con pesi `0.48`, `0.34` e `0.18`. Il rilievo usa pesi `0.25`, `0.46` e `0.29`, poi si ottengono le normali dalle differenze fra pixel adiacenti. La roccia scura aggiunge una componente di frattura derivata dalla scala intermedia.
 
 Il campionamento periodico fa coincidere i bordi dei tasselli. Mipmap e filtro trilineare attenuano la grana in lontananza. Le diverse dimensioni dei tasselli e la miscela fra materiali riducono la ripetizione visibile. Le normal map aggiungono dettaglio alla superficie illuminata. La heightmap del terreno definisce la geometria.
 
-Il comando Unity **Eco-Warden → Generate Forest Terrain** rigenera strati, immagini e alphamap dallo stesso seed. Gli asset risultanti sono in [Assets/Scenes/SampleScene/Surface](../Assets/Scenes/SampleScene/Surface/).
+Il comando Unity **Eco-Warden → Aggiorna materiali del terreno** rigenera gli strati e ricalcola i pesi dei materiali sulla mappa già salvata. **Generate Forest Terrain** rigenera anche il rilievo. Gli asset risultanti sono in [Assets/Scenes/SampleScene/Surface](../Assets/Scenes/SampleScene/Surface/).
 
 ## Verifica nella mappa
 

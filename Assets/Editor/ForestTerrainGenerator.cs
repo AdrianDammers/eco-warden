@@ -120,11 +120,7 @@ public static partial class ForestTerrainGenerator
         float[,] heights = generated.GetHeights(0, 0, HeightResolution, HeightResolution);
         TerrainData savedTerrain = SaveAsset(generated, TerrainAssetPath);
         savedTerrain.SetHeights(0, 0, heights);
-        savedTerrain.SetAlphamaps(0, 0, alphamaps);
-        EditorUtility.SetDirty(savedTerrain);
-        foreach (Texture2D alphamap in savedTerrain.alphamapTextures)
-            EditorUtility.SetDirty(alphamap);
-        AssetDatabase.SaveAssetIfDirty(savedTerrain);
+        SaveAlphamaps(savedTerrain, alphamaps);
         terrain.terrainData = savedTerrain;
         collider.terrainData = savedTerrain;
         terrain.Flush();
@@ -148,9 +144,10 @@ public static partial class ForestTerrainGenerator
         try
         {
             var savedTerrain = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainAssetPath);
-            if (savedTerrain != null && savedTerrain.terrainLayers.Length == 5)
+            TerrainLayer[] layers = savedTerrain != null ? savedTerrain.terrainLayers : null;
+            if (layers?.Length == SurfaceLayerCount || layers?.Length == PreviousSurfaceLayerCount)
             {
-                terrain.terrainLayers = savedTerrain.terrainLayers;
+                terrain.terrainLayers = layers;
                 terrain.SetAlphamaps(0, 0, BuildAlphamaps(terrain));
             }
             return (terrain, BuildWaterMesh(terrain));

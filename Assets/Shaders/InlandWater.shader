@@ -20,6 +20,7 @@ Shader "Eco-Warden/Inland Water"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -68,7 +69,8 @@ Shader "Eco-Warden/Inland Water"
                 half3 water = lerp(_ShallowColor.rgb, _DeepColor.rgb, smoothstep(0.03, 0.78, input.depth));
                 half3 color = lerp(water, _SkyColor.rgb, 0.65 * fresnel);
                 color += (sin(waveA) * sin(waveB)) * 0.015 + sparkle;
-                return half4(color, 1);
+                half fogFactor = InitializeInputDataFog(float4(input.positionWS, 1), 0);
+                return half4(MixFog(color, fogFactor), 1);
             }
             ENDHLSL
         }

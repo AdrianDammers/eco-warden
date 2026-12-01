@@ -179,7 +179,7 @@ internal sealed class ForestTerrainPreviewStage : PreviewSceneStage
         Material waterMaterial = ForestTerrainGenerator.WaterMaterial;
         if (waterMaterial != null)
         {
-            waterObject = CreatePreviewObject("Lago e ruscello", Vector3.up * ForestTerrainGenerator.WaterElevation);
+            waterObject = CreatePreviewObject("Laghi", Vector3.up * ForestTerrainGenerator.WaterElevation);
             waterObject.AddComponent<MeshFilter>().sharedMesh = waterMesh;
             waterObject.AddComponent<MeshRenderer>().sharedMaterial = waterMaterial;
         }

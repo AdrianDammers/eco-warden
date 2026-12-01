@@ -65,11 +65,12 @@ public static partial class ForestTerrainGenerator
             float rockPotential = 0.34f + 0.63f * Sigmoid((effectiveHeight - 54f) / 15f + 0.45f * mountain);
             float stone = rockPotential * Sigmoid((effectiveSlope - 35f) / 4.5f + 0.35f * mountain + 0.88f * exposure);
             float lowestNearby = LowestShoreSample(terrain, uv, height);
-            float waterProximity = Sigmoid((WaterLevel - lowestNearby) / 0.55f);
+            float waterLevel = WaterLevelAt(worldPoint);
+            float waterProximity = Sigmoid((waterLevel - lowestNearby) / 0.55f);
             float bankWidth = 2.45f + 1.65f * medium + 0.95f * fine;
-            float shore = 0.93f * waterProximity * Sigmoid((WaterLevel + bankWidth - height) / 0.8f);
+            float shore = 0.93f * waterProximity * Sigmoid((waterLevel + bankWidth - height) / 0.8f);
             float grass = (1f - shore) * (1f - stone);
-            float lakeProximity = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 100f, Vector2.Distance(worldPoint, LakeCenter)));
+            float lakeProximity = NearWater(worldPoint, 58f);
             float wetMeadow = lakeProximity * Mathf.Clamp01(0.74f + 0.14f * medium);
             float dryGrass = grass * (1f - wetMeadow);
 

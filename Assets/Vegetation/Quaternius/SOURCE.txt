@@ -1,0 +1,6 @@
+Fern by Quaternius, CC0 1.0 Universal
+https://poly.pizza/m/jqcanvH7D6
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The published mesh was converted from GLB to FBX at game scale.
+FernLeaves.png is the original texture from the model.

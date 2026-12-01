@@ -10,33 +10,68 @@ using UnityEngine.SceneManagement;
 public static partial class ForestTerrainGenerator
 {
     private const float WaterLevel = 8f;
-    private const float WaterXMin = -174f;
-    private const float WaterXMax = -9f;
-    private const float WaterZMin = -121f;
-    private const float WaterZMax = -14f;
-    private const float StreamEndX = -166f;
-    private static readonly Vector2 LakeCenter = new Vector2(-73f, -65f);
-    private static readonly Vector2 LakeRadii = new Vector2(51f, 36f);
-
-    private static float CarveWaterways(Vector2 point, float land, Vector2 offset)
+    private const float DepthColorScale = 5.5f;
+    private static readonly (InlandWater.Basin basin, float floor)[] Lakes =
     {
-        Vector2 delta = point - LakeCenter;
-        float lakeDistance = new Vector2(delta.x / LakeRadii.x, delta.y / LakeRadii.y).magnitude;
-        float bankVariation = Mathf.PerlinNoise(offset.x + point.x * 0.021f, offset.y + point.y * 0.021f) - 0.5f;
-        float lakeBank = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.54f, 1.38f, lakeDistance + 0.14f * bankVariation));
-        float elevation = Mathf.Lerp(WaterLevel - 5.5f, land, lakeBank);
-        if (point.x < StreamEndX || point.x >= LakeCenter.x)
-            return elevation;
+        (new InlandWater.Basin(new Vector2(-73f, -65f), new Vector2(51f, 36f), WaterLevel), 2.5f),
+        (new InlandWater.Basin(new Vector2(-145f, 83f), new Vector2(43f, 49f), 10.5f), 3.3f),
+        (new InlandWater.Basin(new Vector2(146f, 19f), new Vector2(49f, 34f), 10.5f), 3.9f)
+    };
 
-        float alongStream = Mathf.InverseLerp(LakeCenter.x, StreamEndX, point.x);
-        float riverCenter = LakeCenter.y - 27f * alongStream + 11f * Mathf.Sin(alongStream * Mathf.PI);
-        float halfWidth = Mathf.Lerp(7f, 4f, alongStream);
-        float bankDistance = Mathf.Abs(point.y - riverCenter);
-        float riverBank = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f * halfWidth, 3f * halfWidth, bankDistance));
-        float channel = Mathf.Lerp(WaterLevel - 2.5f, land, riverBank);
-        float endFade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, alongStream));
-        float elevationFade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WaterLevel + 17f, WaterLevel + 30f, land));
-        return Mathf.Min(elevation, Mathf.Lerp(land, channel, (1f - endFade) * (1f - elevationFade)));
+    private static float CarveLakes(Vector2 point, float land, Vector2 offset)
+    {
+        float elevation = land;
+        float bankVariation = Mathf.PerlinNoise(offset.x + point.x * 0.021f, offset.y + point.y * 0.021f) - 0.5f;
+        foreach (var (basin, floor) in Lakes)
+        {
+            float distance = basin.NormalizedDistance(point) + 0.14f * bankVariation;
+            float bankHeight = land;
+            if (basin.level > WaterLevel && distance < 1.62f)
+            {
+                float shoulder = basin.level + 2f + 4f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 1.62f, distance));
+                float blend = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.16f, 1.62f, distance));
+                bankHeight = Mathf.Lerp(land, Mathf.Min(land, shoulder), blend);
+            }
+
+            if (distance < 1.38f)
+            {
+                float bank = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.54f, 1.38f, distance));
+                bankHeight = Mathf.Lerp(floor, bankHeight, bank);
+            }
+            elevation = Mathf.Min(elevation, bankHeight);
+        }
+        return elevation;
+    }
+
+    private static float WaterLevelAt(Vector2 point)
+    {
+        float level = WaterLevel;
+        foreach (var (basin, _) in Lakes)
+            if (basin.Contains(point))
+                level = Mathf.Max(level, basin.level);
+        return level;
+    }
+
+    private static bool IsOpenLakeBank(Vector2 point)
+    {
+        foreach (var (basin, _) in Lakes)
+            if (basin.level > WaterLevel && basin.NormalizedDistance(point) < 1.22f)
+                return true;
+        return false;
+    }
+
+    private static float NearWater(Vector2 point, float falloff = 32f)
+    {
+        float shoreDistance = float.PositiveInfinity;
+        foreach (var (basin, _) in Lakes)
+        {
+            Vector2 delta = point - basin.center;
+            float distance = basin.NormalizedDistance(point);
+            if (distance <= 0.9f)
+                return 1f;
+            shoreDistance = Mathf.Min(shoreDistance, delta.magnitude * (1f - 0.9f / distance));
+        }
+        return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, falloff, shoreDistance));
     }
 
     private static void BakeNavigation(NavMeshSurface surface, TerrainData terrain)
@@ -47,26 +82,36 @@ public static partial class ForestTerrainGenerator
         var exclusions = new GameObject("Water navigation exclusions");
         try
         {
-            for (float x = WaterXMin + cellSize * 0.5f; x < WaterXMax; x += cellSize)
+            foreach (var (basin, floor) in Lakes)
             {
-                float runStart = WaterZMin;
-                for (float z = WaterZMin; z <= WaterZMax + cellSize; z += cellSize)
+                Vector2 extent = InlandWater.Footprint * basin.radii;
+                Vector2 min = basin.center - extent;
+                Vector2 max = basin.center + extent;
+                float bottom = floor - 2f;
+                float top = basin.level + 2f;
+                int rows = Mathf.CeilToInt((max.y - min.y) / cellSize);
+                for (float x = min.x + cellSize * 0.5f; x < max.x; x += cellSize)
                 {
-                    float depth = WaterLevel - GetSurfaceHeight(terrain, Origin, new Vector3(x, 0f, z + cellSize * 0.5f));
-                    if (z < WaterZMax && depth > InlandWater.MaxWadeDepth)
-                        continue;
-
-                    if (z > runStart)
+                    int runStart = 0;
+                    for (int row = 0; row <= rows; row++)
                     {
-                        var slice = new GameObject("Water exclusion");
-                        slice.transform.SetParent(exclusions.transform);
-                        slice.transform.position = new Vector3(x, WaterLevel - 3f, (runStart + z) * 0.5f);
-                        var volume = slice.AddComponent<NavMeshModifierVolume>();
-                        volume.size = new Vector3(cellSize, 9f, z - runStart);
-                        volume.center = Vector3.zero;
-                        volume.area = blockedArea;
+                        float z = min.y + row * cellSize;
+                        var sample = new Vector2(x, z + cellSize * 0.5f);
+                        if (row < rows && LakeDepth(terrain, basin, sample) > InlandWater.MaxWadeDepth)
+                            continue;
+
+                        if (row > runStart)
+                        {
+                            float length = (row - runStart) * cellSize;
+                            var slice = new GameObject("Water exclusion");
+                            slice.transform.SetParent(exclusions.transform);
+                            slice.transform.position = new Vector3(x, (top + bottom) * 0.5f, z - length * 0.5f);
+                            var volume = slice.AddComponent<NavMeshModifierVolume>();
+                            volume.size = new Vector3(cellSize, top - bottom, length);
+                            volume.area = blockedArea;
+                        }
+                        runStart = row + 1;
                     }
-                    runStart = z + cellSize;
                 }
             }
             surface.BuildNavMesh();
@@ -79,8 +124,9 @@ public static partial class ForestTerrainGenerator
 
     private static InlandWater SaveWaterSurface(Scene scene, Terrain terrain, Mesh mesh)
     {
-        const string objectName = "Lake and River";
-        GameObject water = scene.GetRootGameObjects().SingleOrDefault(root => root.name == objectName);
+        const string objectName = "Lakes";
+        GameObject water = scene.GetRootGameObjects().SingleOrDefault(root => root.name == objectName)
+            ?? scene.GetRootGameObjects().SingleOrDefault(root => root.name == "Lake and River");
         if (water == null)
         {
             water = new GameObject(objectName);
@@ -89,6 +135,7 @@ public static partial class ForestTerrainGenerator
             water.AddComponent<InlandWater>();
         }
 
+        water.name = objectName;
         water.transform.position = Vector3.up * WaterLevel;
         water.GetComponent<MeshFilter>().sharedMesh = SaveAsset(mesh, OutputFolder + "InlandWater.asset");
         const string materialPath = OutputFolder + "InlandWater.mat";
@@ -107,32 +154,56 @@ public static partial class ForestTerrainGenerator
 
         InlandWater body = water.GetComponent<InlandWater>();
         body.terrain = terrain;
+        body.basins = Lakes.Select(lake => lake.basin).ToArray();
         EditorUtility.SetDirty(body);
         return body;
     }
 
     private static Mesh BuildWaterMesh(TerrainData terrain)
     {
+        var vertices = new List<Vector3>();
+        var colors = new List<Color>();
+        var triangles = new List<int>();
+        foreach (var (basin, _) in Lakes)
+            AppendLakeMesh(terrain, basin, vertices, colors, triangles);
+        if (triangles.Count == 0)
+            throw new InvalidOperationException("No water surface was generated.");
+
+        var mesh = new Mesh { name = "InlandWater" };
+        mesh.SetVertices(vertices);
+        mesh.SetColors(colors);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        return mesh;
+    }
+
+    private static float LakeDepth(TerrainData terrain, InlandWater.Basin basin, Vector2 point) =>
+        basin.Contains(point) ? basin.level - GetSurfaceHeight(terrain, Origin, new Vector3(point.x, 0f, point.y)) : 0f;
+
+    private static void AppendLakeMesh(TerrainData terrain, InlandWater.Basin basin,
+        List<Vector3> vertices, List<Color> colors, List<int> triangles)
+    {
         const int step = 2;
-        int columns = Mathf.CeilToInt((WaterXMax - WaterXMin) / step) + 1;
-        int rows = Mathf.CeilToInt((WaterZMax - WaterZMin) / step) + 1;
-        var vertices = new Vector3[columns * rows];
-        var colors = new Color[vertices.Length];
+        Vector2 extent = InlandWater.Footprint * basin.radii;
+        Vector2 min = basin.center - extent;
+        Vector2 max = basin.center + extent;
+        int columns = Mathf.CeilToInt((max.x - min.x) / step) + 1;
+        int rows = Mathf.CeilToInt((max.y - min.y) / step) + 1;
+        int start = vertices.Count;
         for (int z = 0; z < rows; z++)
         for (int x = 0; x < columns; x++)
         {
-            int index = z * columns + x;
-            vertices[index] = new Vector3(WaterXMin + x * step, 0f, WaterZMin + z * step);
-            float depth = WaterLevel - GetSurfaceHeight(terrain, Origin, vertices[index]);
-            colors[index] = new Color(Mathf.Clamp01(depth / 5.5f), 0f, 0f, 1f);
+            var point = new Vector2(min.x + x * step, min.y + z * step);
+            float depth = LakeDepth(terrain, basin, point);
+            vertices.Add(new Vector3(point.x, basin.level - WaterLevel, point.y));
+            colors.Add(new Color(Mathf.Clamp01(depth / DepthColorScale), 0f, 0f, 1f));
         }
 
         // Dry cells can be skipped. Terrain depth still clips the water exactly along the banks.
-        var triangles = new List<int>();
         for (int z = 0; z < rows - 1; z++)
         for (int x = 0; x < columns - 1; x++)
         {
-            int first = z * columns + x;
+            int first = start + z * columns + x;
             int nextRow = first + columns;
             if (colors[first].r == 0f && colors[first + 1].r == 0f && colors[nextRow].r == 0f && colors[nextRow + 1].r == 0f)
                 continue;
@@ -144,12 +215,5 @@ public static partial class ForestTerrainGenerator
             triangles.Add(nextRow);
             triangles.Add(nextRow + 1);
         }
-        if (triangles.Count == 0)
-            throw new InvalidOperationException("No water surface was generated.");
-
-        var mesh = new Mesh { name = "InlandWater", vertices = vertices, colors = colors };
-        mesh.SetTriangles(triangles, 0);
-        mesh.RecalculateNormals();
-        return mesh;
     }
 }

@@ -94,42 +94,24 @@ public static partial class ForestTerrainGenerator
         terrain.Flush();
         player.EnsureAboveTerrain(terrain);
         PrefabUtility.RecordPrefabInstancePropertyModifications(player.transform);
-        surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-        surface.RemoveData();
-        surface.navMeshData = null;
-        Physics.SyncTransforms();
-        BakeNavigation(surface, generated);
-        if (surface.navMeshData == null)
-            throw new InvalidOperationException("Could not bake navigation for the generated forest.");
-
-        try
-        {
-            ValidateAnimalPaths(animals, generated);
-        }
-        catch
-        {
-            surface.RemoveData();
-            UnityEngine.Object.DestroyImmediate(surface.navMeshData);
-            UnityEngine.Object.DestroyImmediate(generated);
-            throw;
-        }
 
         generated.terrainLayers = CreateSurfaceLayers();
         float[,,] alphamaps = BuildAlphamaps(generated);
+        var groves = BuildVegetation(terrain, alphamaps, player.transform, animals);
+        RebuildVegetationNavigation(surface, generated, animals);
+
         Mesh waterMesh = BuildWaterMesh(generated);
         float[,] heights = generated.GetHeights(0, 0, HeightResolution, HeightResolution);
         TerrainData savedTerrain = SaveAsset(generated, TerrainAssetPath);
         savedTerrain.SetHeights(0, 0, heights);
+        BuildTerrainDetails(savedTerrain, alphamaps, groves);
         SaveAlphamaps(savedTerrain, alphamaps);
         terrain.terrainData = savedTerrain;
         collider.terrainData = savedTerrain;
         terrain.Flush();
         player.water = SaveWaterSurface(scene, terrain, waterMesh);
         EditorUtility.SetDirty(player);
-        NavMeshData generatedNavigation = surface.navMeshData;
-        surface.RemoveData();
-        surface.navMeshData = SaveAsset(generatedNavigation, OutputFolder + "ForestNavMesh.asset");
-        surface.AddData();
+        SaveVegetationNavigation(surface);
 
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))
@@ -196,7 +178,7 @@ public static partial class ForestTerrainGenerator
         float progress = Mathf.InverseLerp(parameters.valleyRadius, parameters.transitionEnd, worldPoint.magnitude);
         float relief = Mathf.Lerp(parameters.valleyRelief, parameters.outerRelief, Mathf.SmoothStep(0f, 1f, progress));
         float elevation = 9f + relief * Mathf.Clamp01(parameters.heightCurve.Evaluate(noise));
-        return CarveWaterways(worldPoint, elevation, offset);
+        return CarveLakes(worldPoint, elevation, offset);
     }
 
     private static float SampleFractalNoise(Vector2 point, Vector2 offset, float scale,

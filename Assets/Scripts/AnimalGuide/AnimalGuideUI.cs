@@ -42,7 +42,7 @@ public class AnimalGuideUI : MonoBehaviour
         detailsPanel.SetActive(false);
 
         // Animal buttons
-        mooseButton.onClick.AddListener(() => ShowAnimal("moose"));
+        mooseButton.onClick.AddListener(() => ShowAnimal("tiger")); // the moose page now shows the tiger (no free moose model)
         chickenButton.onClick.AddListener(() => ShowAnimal("chicken"));
         horseButton.onClick.AddListener(() => ShowAnimal("horse"));
         deerButton.onClick.AddListener(() => ShowAnimal("deer"));

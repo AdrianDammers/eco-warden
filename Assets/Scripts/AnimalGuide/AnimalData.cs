@@ -24,6 +24,9 @@ public class AnimalData : ScriptableObject
     [Header("Conservation")]
     public AnimalStatus status;
 
+    [Tooltip("How many of this species the player may hunt per day. 0 = not allowed. Only used for Native animals.")]
+    public int huntingQuota = 0;
+
     [TextArea(3, 6)]
     public string description;
 

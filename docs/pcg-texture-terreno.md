@@ -4,11 +4,11 @@ Il generatore assegna a ogni punto sei pesi per prato, erba d'altura, roccia scu
 
 ## Provare e salvare un terreno
 
-In Unity apri **Eco-Warden → Parametri PCG**. Regola scala, ottave, lacunarità, persistenza e curva delle altezze. Premi **Aggiorna anteprima** per esaminare il terreno in 3D nella vista Scena. Con **Chiudi anteprima** torni alla scena di gioco.
+In Unity apri **Eco-Warden → PCG Settings**. Regola scala, ottave, lacunarità, persistenza e curva delle altezze. Premi **Update Preview** per esaminare il terreno in 3D nella vista Scena. Con **Close Preview** torni alla scena di gioco.
 
-In **Vallata e bordi**, regola l’ampiezza del rilievo al centro e ai bordi. **Inizio salita** è il raggio del fondovalle. **Fine salita** è la distanza dal centro a cui il rilievo raggiunge il valore dei bordi. Con i valori predefiniti il rilievo passa da 24 a 200 m fra 145 e 300 m dal centro.
+In **Valley and Edges**, regola l’ampiezza del rilievo al centro e ai bordi. **Rise Start** è il raggio del fondovalle. **Rise End** è la distanza dal centro a cui il rilievo raggiunge il valore dei bordi. Con i valori predefiniti il rilievo passa da 24 a 200 m fra 145 e 300 m dal centro.
 
-Quando trovi una combinazione che ti piace, premi **Salva questo terreno nella scena**. Unity usa i valori correnti del pannello e salva il terreno e i parametri in `SampleScene`, anche con l’anteprima chiusa. Acqua, materiali e percorsi degli animali vengono aggiornati. **Salva e avvia Play** esegue lo stesso salvataggio e avvia la partita dopo averlo completato. Il comando **Eco-Warden → Generate Forest Terrain** riusa gli ultimi parametri salvati. I valori riportati sotto sono quelli predefiniti.
+Quando trovi una combinazione che ti piace, premi **Save Terrain to Scene**. Unity usa i valori correnti del pannello e salva il terreno e i parametri in `SampleScene`, anche con l’anteprima chiusa. Acqua, materiali e percorsi degli animali vengono aggiornati. **Save and Play** esegue lo stesso salvataggio e avvia la partita dopo averlo completato. Il comando **Eco-Warden → Generate Forest Terrain** riusa gli ultimi parametri salvati. I valori riportati sotto sono quelli predefiniti.
 
 ## Generazione delle quote
 

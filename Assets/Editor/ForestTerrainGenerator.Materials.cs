@@ -16,7 +16,7 @@ public static partial class ForestTerrainGenerator
     {
         var terrain = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainAssetPath);
         if (terrain == null)
-            throw new System.InvalidOperationException("Salva prima un terreno dal pannello Parametri PCG.");
+            throw new System.InvalidOperationException("Salva prima un terreno dal pannello PCG Settings.");
 
         terrain.terrainLayers = CreateSurfaceLayers();
         SaveAlphamaps(terrain, BuildAlphamaps(terrain));

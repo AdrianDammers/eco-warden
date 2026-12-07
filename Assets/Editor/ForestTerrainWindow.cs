@@ -12,8 +12,8 @@ internal sealed class ForestTerrainWindow : EditorWindow
     private string status;
     private MessageType statusType;
 
-    [MenuItem("Eco-Warden/Parametri PCG")]
-    internal static void ShowWindow() => GetWindow<ForestTerrainWindow>("Parametri PCG");
+    [MenuItem("Eco-Warden/PCG Settings")]
+    internal static void ShowWindow() => GetWindow<ForestTerrainWindow>("PCG Settings");
 
     private void OnEnable()
     {
@@ -34,29 +34,29 @@ internal sealed class ForestTerrainWindow : EditorWindow
         using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
         {
             EditorGUI.BeginChangeCheck();
-            parameters.scale = EditorGUILayout.Slider("Scala", parameters.scale, 0.5f, 15f);
-            parameters.octaves = EditorGUILayout.IntSlider("Ottave", parameters.octaves, 1, 6);
-            parameters.lacunarity = EditorGUILayout.Slider("Lacunarità", parameters.lacunarity, 1f, 3f);
-            parameters.persistence = EditorGUILayout.Slider("Persistenza", parameters.persistence, 0f, 1f);
-            parameters.heightCurve = EditorGUILayout.CurveField("Curva delle altezze", parameters.heightCurve,
+            parameters.scale = EditorGUILayout.Slider("Scale", parameters.scale, 0.5f, 15f);
+            parameters.octaves = EditorGUILayout.IntSlider("Octaves", parameters.octaves, 1, 6);
+            parameters.lacunarity = EditorGUILayout.Slider("Lacunarity", parameters.lacunarity, 1f, 3f);
+            parameters.persistence = EditorGUILayout.Slider("Persistence", parameters.persistence, 0f, 1f);
+            parameters.heightCurve = EditorGUILayout.CurveField("Height Curve", parameters.heightCurve,
                 Color.green, new Rect(0f, 0f, 1f, 1f), GUILayout.Height(42f));
 
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Vallata e bordi", EditorStyles.boldLabel);
-            parameters.valleyRelief = EditorGUILayout.Slider(new GUIContent("Rilievo al centro (m)",
-                "Ampiezza delle ondulazioni nel fondovalle."), parameters.valleyRelief, 0f, ForestTerrainGenerator.MaxRelief);
-            parameters.outerRelief = EditorGUILayout.Slider(new GUIContent("Rilievo ai bordi (m)",
-                "Ampiezza massima del rilievo oltre la fascia di transizione."), parameters.outerRelief, 0f, ForestTerrainGenerator.MaxRelief);
-            parameters.valleyRadius = EditorGUILayout.Slider(new GUIContent("Inizio salita (m)",
-                "Distanza dal centro fino alla quale vale il rilievo del fondovalle."),
+            EditorGUILayout.LabelField("Valley and Edges", EditorStyles.boldLabel);
+            parameters.valleyRelief = EditorGUILayout.Slider(new GUIContent("Valley Relief (m)",
+                "Height variation across the valley floor."), parameters.valleyRelief, 0f, ForestTerrainGenerator.MaxRelief);
+            parameters.outerRelief = EditorGUILayout.Slider(new GUIContent("Edge Relief (m)",
+                "Maximum height variation beyond the transition zone."), parameters.outerRelief, 0f, ForestTerrainGenerator.MaxRelief);
+            parameters.valleyRadius = EditorGUILayout.Slider(new GUIContent("Rise Start (m)",
+                "Distance from the center where the terrain starts to rise."),
                 parameters.valleyRadius, 0f, ForestTerrainGenerator.MaxTransitionDistance - 2f);
-            parameters.transitionEnd = EditorGUILayout.Slider(new GUIContent("Fine salita (m)",
-                "Distanza dal centro alla quale il rilievo raggiunge il valore dei bordi."),
+            parameters.transitionEnd = EditorGUILayout.Slider(new GUIContent("Rise End (m)",
+                "Distance from the center where the terrain reaches full edge relief."),
                 parameters.transitionEnd, parameters.valleyRadius + 1f, ForestTerrainGenerator.MaxTransitionDistance);
 
             if (EditorGUI.EndChangeCheck())
             {
-                status = "Parametri modificati. Aggiorna l’anteprima o salva il terreno nella scena.";
+                status = "Settings changed. Update the preview or save the terrain to the scene.";
                 statusType = MessageType.Info;
             }
 
@@ -64,17 +64,17 @@ internal sealed class ForestTerrainWindow : EditorWindow
             using (new EditorGUI.DisabledScope(StageUtility.GetCurrentStage() != StageUtility.GetMainStage() &&
                        StageUtility.GetCurrentStage() != stage))
             {
-                if (GUILayout.Button("Aggiorna anteprima"))
+                if (GUILayout.Button("Update Preview"))
                     Run(ShowPreview);
 
-                if (GUILayout.Button("Salva questo terreno nella scena"))
+                if (GUILayout.Button("Save Terrain to Scene"))
                     Run(() => SaveTerrain(startPlayMode: false));
 
-                if (GUILayout.Button("Salva e avvia Play"))
+                if (GUILayout.Button("Save and Play"))
                     Run(() => SaveTerrain(startPlayMode: true));
             }
 
-            if (stage != null && StageUtility.GetCurrentStage() == stage && GUILayout.Button("Chiudi anteprima"))
+            if (stage != null && StageUtility.GetCurrentStage() == stage && GUILayout.Button("Close Preview"))
                 ClosePreview();
         }
 
@@ -100,7 +100,7 @@ internal sealed class ForestTerrainWindow : EditorWindow
             sceneView.Focus();
         }
         SceneView.RepaintAll();
-        status = "Anteprima nella vista Scena. Usa Salva e avvia Play per provare questi valori in partita.";
+        status = "Preview is open in the Scene view. Select Save and Play to test these settings in game.";
         statusType = MessageType.Info;
     }
 
@@ -110,8 +110,8 @@ internal sealed class ForestTerrainWindow : EditorWindow
         ClosePreview();
         bool saved = ForestTerrainGenerator.Generate(selected);
         status = saved
-            ? "Terreno e parametri salvati in SampleScene. Premi Play per provarlo."
-            : "Salvataggio annullato. I valori del pannello restano disponibili.";
+            ? "Terrain and settings saved to SampleScene. Press Play to test them."
+            : "Save canceled. Your settings are still available in this panel.";
         statusType = MessageType.Info;
         if (saved && startPlayMode)
             EditorApplication.delayCall += EditorApplication.EnterPlaymode;
@@ -120,7 +120,7 @@ internal sealed class ForestTerrainWindow : EditorWindow
     private TerrainParameters ReadParameters()
     {
         if (parameters.heightCurve.length == 0)
-            throw new InvalidOperationException("Aggiungi almeno un punto alla curva delle altezze.");
+            throw new InvalidOperationException("Add at least one key to the height curve.");
 
         return parameters.Copy();
     }
@@ -161,7 +161,7 @@ internal sealed class ForestTerrainPreviewStage : PreviewSceneStage
     private GameObject terrainObject;
     private GameObject waterObject;
 
-    protected override GUIContent CreateHeaderContent() => new GUIContent("Anteprima PCG");
+    protected override GUIContent CreateHeaderContent() => new GUIContent("PCG Preview");
 
     internal void ReplaceTerrain(TerrainParameters parameters)
     {
@@ -170,7 +170,7 @@ internal sealed class ForestTerrainPreviewStage : PreviewSceneStage
         terrainData = newTerrain;
         waterMesh = newWater;
 
-        terrainObject = CreatePreviewObject("Terreno", ForestTerrainGenerator.TerrainOrigin);
+        terrainObject = CreatePreviewObject("Terrain", ForestTerrainGenerator.TerrainOrigin);
         Terrain terrain = terrainObject.AddComponent<Terrain>();
         terrain.terrainData = terrainData;
         terrain.materialTemplate = ForestTerrainGenerator.TerrainMaterial;
@@ -179,7 +179,7 @@ internal sealed class ForestTerrainPreviewStage : PreviewSceneStage
         Material waterMaterial = ForestTerrainGenerator.WaterMaterial;
         if (waterMaterial != null)
         {
-            waterObject = CreatePreviewObject("Laghi", Vector3.up * ForestTerrainGenerator.WaterElevation);
+            waterObject = CreatePreviewObject("Lakes", Vector3.up * ForestTerrainGenerator.WaterElevation);
             waterObject.AddComponent<MeshFilter>().sharedMesh = waterMesh;
             waterObject.AddComponent<MeshRenderer>().sharedMaterial = waterMaterial;
         }

@@ -31,7 +31,7 @@ public static partial class ForestTerrainGenerator
         GameObject[] roots = scene.GetRootGameObjects();
         Terrain terrain = roots.Single(root => root.name == "Terrain").GetComponent<Terrain>();
         if (terrain == null || terrain.terrainData == null)
-            throw new InvalidOperationException("Salva prima un terreno dal pannello Parametri PCG.");
+            throw new InvalidOperationException("Salva prima un terreno dal pannello PCG Settings.");
 
         Transform player = roots.Single(root => root.CompareTag("Player")).transform;
         var animals = roots.Single(root => root.name == "Animals").GetComponentsInChildren<NavMeshAgent>();

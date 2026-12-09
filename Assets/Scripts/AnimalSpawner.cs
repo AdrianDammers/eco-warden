@@ -1,11 +1,16 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 
 // Spreads the animals out over the map when the game starts.
 // 1. Makes extra copies of the animals listed in "Extra Animals".
-// 2. Moves every animal (old ones + copies) to a random walkable point
-//    between minDistance and maxDistance from the centre (the camp).
+// 2. Splits each species into groups (herds), with the group sizes set in "Habitats".
+// 3. Finds a place for each group: it tries many walkable points between minDistance and
+//    maxDistance from the camp, rates each one for the species' habitat (water, forest, meadow...)
+//    and picks one of the best. Groups of the same species stay far apart.
+// 4. Puts the members of the group close together around that place.
+// A species with no entry in "Habitats" is spread out one by one at random, like before.
 // Put this on one empty GameObject in the scene.
 [DefaultExecutionOrder(-100)] // run before the animals' own Start
 public class AnimalSpawner : MonoBehaviour
@@ -18,15 +23,42 @@ public class AnimalSpawner : MonoBehaviour
         public int copies = 3;
     }
 
+    // What a species likes. Each weight goes from -1 (avoids) to 1 (looks for).
+    [System.Serializable]
+    public class Habitat
+    {
+        public AnimalData species;
+        [Range(-1f, 1f)] public float water;
+        [Range(-1f, 1f)] public float forest;
+        [Range(-1f, 1f)] public float forestEdge;
+        [Range(-1f, 1f)] public float open;
+        [Range(-1f, 1f)] public float nearCamp;
+        [Range(-1f, 1f)] public float altitude;
+        [Min(1)] public int minGroup = 1;
+        [Min(1)] public int maxGroup = 1;
+
+        public float Rate(HabitatMap.Features f) =>
+            water * f.water + forest * f.forest + forestEdge * f.forestEdge +
+            open * f.open + nearCamp * f.nearCamp + altitude * f.altitude;
+    }
+
     [Header("Where")]
     [Tooltip("Centre of the spawn area. Leave empty to use the player's start position.")]
     public Transform center;
     public float minDistance = 40f;   // keeps the camp clearing free
     public float maxDistance = 150f;  // keeps the animals within reach
-    public float minSpacing = 8f;     // keeps the animals a bit apart
+    public float minSpacing = 8f;     // keeps the groups a bit apart
 
     [Header("What")]
     public ExtraAnimal[] extraAnimals;
+
+    [Header("Habitats and herds")]
+    public Habitat[] habitats;
+    public float herdRadius = 12f;           // members of a group stand this close to its centre
+    public float sameSpeciesSpacing = 70f;   // two groups of the same species stay this far apart
+    public float maxSlope = 25f;             // no animals on steeper ground
+    public int candidates = 150;             // places tried for each group
+    public int pickAmongBest = 5;            // the group goes to one of this many best places
 
     private readonly List<Vector3> usedPoints = new List<Vector3>();
 
@@ -46,47 +78,131 @@ public class AnimalSpawner : MonoBehaviour
             }
         }
 
-        // 2. Move every animal to its own random point
-        Animal[] animals = FindObjectsByType<Animal>(FindObjectsSortMode.None);
-        foreach (Animal animal in animals)
+        Animal[] animals = FindObjectsByType<Animal>(FindObjectsInactive.Exclude);
+        var map = new HabitatMap(centre, minDistance, maxDistance);
+
+        // 2-4. Place each species, group by group
+        foreach (var species in animals.GroupBy(a => a.species).OrderBy(g => g.Key != null ? g.Key.animalID : ""))
         {
-            if (TryFindSpawnPoint(centre, out Vector3 point))
-                MoveAnimal(animal, point);
-            else
-                Debug.LogWarning("No free spawn point found for " + animal.name);
+            Habitat habitat = habitats?.FirstOrDefault(h => h != null && h.species == species.Key);
+            if (habitat == null)
+            {
+                foreach (Animal animal in species)
+                    PlaceAlone(animal, centre);
+                continue;
+            }
+
+            var herdCentres = new List<Vector3>();
+            var queue = new Queue<Animal>(species);
+            while (queue.Count > 0)
+            {
+                int size = Mathf.Min(queue.Count, Random.Range(habitat.minGroup, Mathf.Max(habitat.minGroup, habitat.maxGroup) + 1));
+                if (queue.Count - size < habitat.minGroup)
+                    size = queue.Count; // too few left for another group: they join this one
+                var group = new List<Animal>();
+                for (int i = 0; i < size; i++) group.Add(queue.Dequeue());
+
+                if (!TryFindHerdPlace(centre, map, habitat, herdCentres, out Vector3 place, out float rating))
+                {
+                    foreach (Animal animal in group) PlaceAlone(animal, centre);
+                    continue;
+                }
+                herdCentres.Add(place);
+                usedPoints.Add(place);
+                PlaceGroup(group, place);
+                string name = species.Key != null ? species.Key.speciesName : "?";
+                Debug.Log($"AnimalSpawner: {name} group of {group.Count} at {place:F0}, habitat {rating:F2}, {Describe(map.Read(place))}");
+            }
         }
 
         Debug.Log("AnimalSpawner: spread out " + animals.Length + " animals");
     }
 
-    bool TryFindSpawnPoint(Vector3 centre, out Vector3 point)
+    // Tries many places and returns one of the best for this habitat
+    bool TryFindHerdPlace(Vector3 centre, HabitatMap map, Habitat habitat, List<Vector3> herdCentres,
+        out Vector3 place, out float rating)
+    {
+        var options = new List<(Vector3 point, float rating)>();
+        for (int attempt = 0; attempt < candidates; attempt++)
+        {
+            if (!TryRandomWalkablePoint(centre, out Vector3 point)) continue;
+            if (TooCloseToOthers(point)) continue;
+            if (herdCentres.Any(other => Vector3.Distance(point, other) < sameSpeciesSpacing)) continue;
+
+            HabitatMap.Features features = map.Read(point);
+            if (features.slope > maxSlope) continue;
+            options.Add((point, habitat.Rate(features)));
+        }
+
+        if (options.Count == 0)
+        {
+            place = Vector3.zero;
+            rating = 0f;
+            return false;
+        }
+
+        // Not always the very best place, so the map is a bit different every game
+        var best = options.OrderByDescending(o => o.rating).Take(pickAmongBest).ToList();
+        var chosen = best[Random.Range(0, best.Count)];
+        place = chosen.point;
+        rating = chosen.rating;
+        return true;
+    }
+
+    // The first member stands on the chosen place, the others around it
+    void PlaceGroup(List<Animal> group, Vector3 place)
+    {
+        var taken = new List<Vector3>();
+        foreach (Animal animal in group)
+        {
+            Vector3 point = place;
+            for (int attempt = 0; attempt < 20 && taken.Count > 0; attempt++)
+            {
+                Vector2 offset = Random.insideUnitCircle * herdRadius;
+                Vector3 guess = place + new Vector3(offset.x, 0f, offset.y);
+                if (NavMesh.SamplePosition(guess, out NavMeshHit hit, 4f, NavMesh.AllAreas) &&
+                    taken.All(other => Vector3.Distance(hit.position, other) > 3f))
+                {
+                    point = hit.position;
+                    break;
+                }
+            }
+            taken.Add(point);
+            MoveAnimal(animal, point);
+        }
+    }
+
+    // Like before: a random walkable point, kept away from the others
+    void PlaceAlone(Animal animal, Vector3 centre)
     {
         for (int attempt = 0; attempt < 30; attempt++)
         {
-            // A random direction and a random distance from the centre
-            Vector2 dir = Random.insideUnitCircle.normalized;
-            float distance = Random.Range(minDistance, maxDistance);
-            Vector3 guess = centre + new Vector3(dir.x, 0f, dir.y) * distance;
-
-            // Start from the height of the terrain at that spot
-            Terrain terrain = Terrain.activeTerrain;
-            if (terrain != null)
-                guess.y = terrain.SampleHeight(guess) + terrain.transform.position.y;
-
-            // Snap to the closest walkable point (same idea as the wander in AnimalFSM)
-            if (!NavMesh.SamplePosition(guess, out NavMeshHit hit, 5f, NavMesh.AllAreas))
-                continue; // e.g. in a lake or on a steep slope, try again
-
-            if (TooCloseToOthers(hit.position))
+            if (!TryRandomWalkablePoint(centre, out Vector3 point) || TooCloseToOthers(point))
                 continue;
-
-            usedPoints.Add(hit.position);
-            point = hit.position;
-            return true;
+            usedPoints.Add(point);
+            MoveAnimal(animal, point);
+            return;
         }
+        Debug.LogWarning("No free spawn point found for " + animal.name);
+    }
 
-        point = Vector3.zero;
-        return false;
+    bool TryRandomWalkablePoint(Vector3 centre, out Vector3 point)
+    {
+        // A random direction and a random distance from the centre
+        Vector2 dir = Random.insideUnitCircle.normalized;
+        float distance = Random.Range(minDistance, maxDistance);
+        Vector3 guess = centre + new Vector3(dir.x, 0f, dir.y) * distance;
+
+        // Start from the height of the terrain at that spot
+        Terrain terrain = Terrain.activeTerrain;
+        if (terrain != null)
+            guess.y = terrain.SampleHeight(guess) + terrain.transform.position.y;
+
+        // Snap to the closest walkable point (same idea as the wander in AnimalFSM).
+        // Fails e.g. in a lake or on a steep slope.
+        bool found = NavMesh.SamplePosition(guess, out NavMeshHit hit, 5f, NavMesh.AllAreas);
+        point = found ? hit.position : Vector3.zero;
+        return found;
     }
 
     bool TooCloseToOthers(Vector3 position)
@@ -114,6 +230,9 @@ public class AnimalSpawner : MonoBehaviour
         if (agent != null && agent.enabled)
             agent.Warp(point);
     }
+
+    static string Describe(HabitatMap.Features f) =>
+        $"water {f.water:F2} forest {f.forest:F2} edge {f.forestEdge:F2} open {f.open:F2} camp {f.nearCamp:F2} altitude {f.altitude:F2}";
 
     Vector3 GetCenter()
     {

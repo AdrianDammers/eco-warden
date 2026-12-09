@@ -1,0 +1,7 @@
+random points    water 0.15  forest 0.31  edge 0.17  open 0.44  camp 0.53
+Chicken x7       water 0.00  forest 0.00  edge 0.00  open 0.83  camp 0.95 | nearest same-species 17 m
+Deer x8          water 0.12  forest 0.71  edge 0.71  open 0.23  camp 0.55 | nearest same-species 8 m
+Horse x7         water 0.05  forest 0.00  edge 0.00  open 0.99  camp 0.85 | nearest same-species 6 m
+Moose x3         water 0.96  forest 0.19  edge 0.55  open 0.00  camp 0.26 | nearest same-species 135 m
+Tiger x5         water 0.00  forest 0.95  edge 0.17  open 0.05  camp 0.31 | nearest same-species 95 m
+spawn log lines are in player.log

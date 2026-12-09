@@ -1,0 +1,30 @@
+PASS every animal has hunger and thirst
+PASS grass field ready (70599 tufts)
+PASS tiger drinks but does not graze
+PASS herbivores graze and drink
+made 25 animals hungry and 8 thirsty
+picture 2_drinking: Moose_001 (spawned 1), state Drink, eating True
+picture 1_grazing: Deer_001 (2), state Graze, eating True
+Chicken x7: grazed 5, drank 0, hunger now 1.02, thirst now 0.66
+Deer x8: grazed 8, drank 2, hunger now 0.83, thirst now 0.60
+Horse x7: grazed 3, drank 0, hunger now 1.29, thirst now 0.64
+Moose x3: grazed 3, drank 3, hunger now 0.50, thirst now 0.71
+Tiger x5: grazed 0, drank 2, hunger now 0.00, thirst now 1.16
+tufts eaten: 137 of 70599
+  never grazed: Horse_001 (1) (spawned 2) at -43,5 | states Sick 344s | tufts here 4, grass spot in 20 m True, in 40 m True | player 142 m
+  never grazed: Horse_001 (1) (spawned 4) at -45,-7 | states Sick 344s | tufts here 5, grass spot in 20 m True, in 40 m True | player 146 m
+  never grazed: Chicken_001 (1) (spawned 4) at -4,49 | states Sick 344s | tufts here 25, grass spot in 20 m True, in 40 m True | player 101 m
+  never grazed: Horse_001 (2) at 48,61 | states Sick 344s | tufts here 1, grass spot in 20 m True, in 40 m True | player 55 m
+  never grazed: Chicken_001 (1) (spawned 2) at 5,-35 | states Sick 344s | tufts here 0, grass spot in 20 m True, in 40 m True | player 114 m
+  never grazed: Horse_001 (1) (spawned 3) at 65,66 | states Sick 344s | tufts here 20, grass spot in 20 m True, in 40 m True | player 46 m
+PASS most hungry healthy animals grazed (19/19, 7 sick animals left out)
+PASS sick animals do not eat or drink
+PASS thirsty animals drank at a lake (7/8)
+PASS grazing removes grass from the terrain
+PASS the tiger never grazed
+PASS nobody walks into deep water (deepest 0.00 m)
+PASS found an animal eating for the interruption test
+PASS a gunshot interrupts the meal (state Flee)
+tufts after 70 s without hunger: 70444 -> 70590 (original 70599)
+PASS eaten grass grows back
+RESULT: ALL PASSED

@@ -23,3 +23,5 @@ MonoBehaviour:
   habitat: Forests and grasslands in Asia.
   behaviour: Solitary predator that hunts deer and other animals.
   gameplayHint: Invasive predator. Shooting it protects the native wildlife.
+  grazes: 0
+  drinks: 1

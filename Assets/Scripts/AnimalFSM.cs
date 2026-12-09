@@ -4,7 +4,7 @@ using ithappy.Animals_FREE;
 
 public class AnimalFSM : MonoBehaviour
 {
-    public enum State { Wander, Flee, Sick }
+    public enum State { Wander, Flee, Sick, Graze, Drink }
     public State currentState = State.Wander;
 
     [Header("References")]
@@ -35,6 +35,7 @@ public class AnimalFSM : MonoBehaviour
     private float fleeTimer;
     private float fleeRepathTimer;
     private GameObject sickMarker;
+    private AnimalNeeds needs; // hunger and thirst: when to graze or drink, and how
 
     void Start()
     {
@@ -49,6 +50,8 @@ public class AnimalFSM : MonoBehaviour
         if (agent == null) agent = GetComponent<NavMeshAgent>();
         if (mover == null) mover = GetComponent<CreatureMover>();
         if (perception == null) perception = GetComponent<AnimalPerception>();
+        needs = GetComponent<AnimalNeeds>();
+        if (needs == null) needs = gameObject.AddComponent<AnimalNeeds>();
 
         timer = wanderTimer;
 
@@ -155,6 +158,12 @@ public class AnimalFSM : MonoBehaviour
         {
             case State.Wander:
                 if (agent != null) agent.speed = 1.5f;
+                // Hungry or thirsty: AnimalNeeds picks grass or a lake shore and starts walking there
+                if (needs != null && needs.TryStartFeeding(out State feeding))
+                {
+                    currentState = feeding;
+                    break;
+                }
                 timer += Time.deltaTime;
                 if (timer >= wanderTimer)
                 {
@@ -193,6 +202,18 @@ public class AnimalFSM : MonoBehaviour
                     }
                 }
                 isRunning = true;
+                break;
+
+            case State.Graze:
+            case State.Drink:
+                if (agent != null) agent.speed = 1.5f;
+                // AnimalNeeds walks to the spot, lowers the head and eats or drinks until full
+                if (needs == null || !needs.UpdateFeeding(currentState))
+                {
+                    currentState = State.Wander;
+                    timer = 0f;
+                }
+                isRunning = false;
                 break;
 
             case State.Sick:

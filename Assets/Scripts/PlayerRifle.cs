@@ -21,6 +21,9 @@ public class PlayerRifle : MonoBehaviour
     public float recoilDistance = 0.08f;
     public float recoilReturnSpeed = 8f;
 
+    // GameFlowManager locks the rifle until the field guide is read, and again after dark
+    public bool CanShoot { get; set; } = true;
+
     private Transform rifle;
     private Camera cam;
     private float nextFireTime;
@@ -35,7 +38,7 @@ public class PlayerRifle : MonoBehaviour
 
     void Update()
     {
-        if (Mouse.current.leftButton.wasPressedThisFrame && Time.time >= nextFireTime)
+        if (CanShoot && Mouse.current.leftButton.wasPressedThisFrame && Time.time >= nextFireTime)
         {
             Shoot();
             nextFireTime = Time.time + fireCooldown;
@@ -57,6 +60,13 @@ public class PlayerRifle : MonoBehaviour
         if (Physics.Raycast(ray, out RaycastHit hit, range))
         {
             Debug.Log("Hit: " + hit.collider.name);
+
+            // Did we hit an animal? (GetComponentInParent also works if we hit a child part of it)
+            Animal animal = hit.collider.GetComponentInParent<Animal>();
+            if (animal != null)
+            {
+                animal.Hit();
+            }
         }
         else
         {

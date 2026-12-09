@@ -17,8 +17,9 @@ MonoBehaviour:
   scientificName: Cervus elaphus
   image: {fileID: 21300000, guid: ee476ef619f804c558af3a26c99a77e2, type: 3}
   status: 2
+  huntingQuota: 2
   description: A large deer species found in parts of Sweden, including locally in Norrland.
   identificationFeatures: Reddish-brown coat, white rump patch and small antlers on adult males.
   habitat: Forests, woodland edges and open grasslands.
   behaviour: Often lives in groups and feeds on grass, leaves and shoots.
-  gameplayHint: Native Swedish wildlife. Do not shoot.
+  gameplayHint: Native wildlife with a hunting quota. You may hunt 2 per day, more than that harms the population.

@@ -113,7 +113,7 @@ Immagini dall'alto della prima e della seconda partita: `Art/PCG/spawn_habitats_
 
 - **Build di sviluppo** con uno script di test temporaneo, poi tolto. Lo script ha misurato le posizioni dopo lo spawn e ha fatto la foto dall'alto. Fatte 3 partite, il 9 dicembre 2026.
 - **Gruppi:** dopo la correzione dei gruppi troppo piccoli i polli sono 4+3, i cavalli 3+4 e i cervi 4+2+2.
-- **Non verificato:** come si comportano i branchi durante la partita. Il movimento è quello di Theo, quindi ogni animale vaga per conto suo e il gruppo piano piano si allarga.
+- **Non verificato:** come si comportano i branchi durante la partita. Il movimento è quello di Theo, quindi ogni animale vaga per conto suo e il gruppo piano piano si allarga. Come restano nelle zone durante la partita è nel capitolo 10.
 
 ## 9. Un problema incontrato: iCloud e la cache di Unity
 
@@ -127,12 +127,44 @@ Le prime build avevano la scena danneggiata: il gioco non partiva e diceva che `
 
 **Il rischio resta** finché il progetto sta in iCloud. Conviene spostarlo fuori da iCloud, o almeno escludere `Library` dalla sincronizzazione.
 
-## 10. Limiti e sviluppi
+## 10. Durante la partita: gli animali tornano verso le loro zone
+
+Questo è il punto 3 delle richieste della prof. Prima l'habitat contava solo allo spawn: vagando a caso, piano piano ogni animale usciva dalla sua zona.
+
+**Come funziona.** Le misure e le preferenze sono le stesse dello spawn.
+- **Quando vaga**, nello stato Wander di Theo, ogni volta che sceglie una nuova meta l'animale prova 6 punti a caso entro 10 m. Scarta quelli troppo ripidi e va verso quello che si adatta meglio alla sua specie.
+- **Una volta su cinque** prende invece un punto del tutto a caso, così gli animali continuano a esplorare e non si fermano sul punto migliore. La proporzione è il campo *Habitat Pull* dello spawner (0,8). Con 0 l'attrazione è spenta del tutto.
+- **Quando ha fame**, tra le macchie d'erba abbastanza fitte sceglie quella più adatta alla sua specie, invece di quella con più erba. Senza questo il pascolo trascinava gli animali fuori zona: per esempio un cervo lasciava il margine del bosco per l'erba fitta del prato.
+
+**Dove sta il codice.**
+- `AnimalSpawner.PickWanderTarget` e `AnimalSpawner.HabitatRating`;
+- in `AnimalFSM.cs` cambia una sola riga di Wander;
+- in `GrassField.FindGrass` c'è una preferenza opzionale, che `AnimalNeeds` usa.
+
+**La prova.** Il 10 dicembre 2026 ho fatto 3 partite in build, con uno script di test poi tolto. In ogni partita il gioco gira 10 minuti a velocità 4× e il giocatore resta fermo al campo. Il test confronta quanto il posto di ogni animale sano è adatto alla sua specie in due momenti, allo spawn e in media nei minuti 5–10. Il valore è la somma pesata del capitolo 4.
+
+| | Allo spawn | Minuti 5–10 | Quanto resta |
+|---|---|---|---|
+| Con attrazione, partita 1 | 1,16 | 1,03 | 89% |
+| Con attrazione, partita 2 | 1,08 | 0,94 | 87% |
+| Senza attrazione | 1,08 | 0,49 | 45% |
+
+Senza attrazione gli animali perdono più di metà dell'adattamento al loro posto, con l'attrazione quasi niente. Per specie, nelle due partite con l'attrazione:
+- **cervi:** il margine del bosco sale da 0,56–0,61 a 0,88–0,91, perché si spostano verso posti migliori di quelli dello spawn;
+- **alci:** restano sulle rive, con acqua 0,93–0,94;
+- **tigri:** il bosco va da 0,71 a 1,00 in una partita e da 0,71 a 0,56 nell'altra, contro 0,31 senza attrazione;
+- **polli e cavalli:** si allontanano un po' dal campo, con il prato del cavallo che scende da 0,95 a 0,47–0,56, ma meno che senza attrazione. Il motivo è che la vicinanza al campo cambia piano: tra 40 e 160 m scende in modo uniforme, quindi in un passo di 10 m la differenza è piccola.
+
+**Nessuna eccezione nel log** in nessuna partita.
+
+## 11. Limiti e sviluppi
 
 - **I branchi si allargano col tempo**, perché il movimento non tiene insieme il gruppo. Servirebbe il flocking.
-- **L'habitat conta solo all'inizio.** Durante la partita gli animali non tornano verso le loro zone. È il punto 3 delle richieste della prof: si può fare usando le stesse misure nella scelta della meta in Wander.
+- **Cavalli e polli si allontanano un po' dal campo** anche con l'attrazione, per il motivo spiegato nel capitolo 10. Si potrebbe dare più peso alla vicinanza al campo, o farla scendere più in fretta.
 - **Il bosco è misurato contando alberi entro 15 m.** I cespugli e la densità dell'erba non contano.
 
-## 11. Testo breve per la relazione (in inglese)
+## 12. Testo breve per la relazione (in inglese)
 
 > To connect the generated environment with the animal agents, the spawner now places each species according to its habitat. At start-up, a HabitatMap reads the landscape produced by the PCG generator and rates any point with six features in [0, 1]: distance to the nearest lake shore, forest density (trees counted within 15 m), forest edge (4f(1−f)), open meadow (few trees on flat ground), closeness to the camp and altitude. Each species has a weight in [−1, 1] for every feature and a herd size range: moose look for lake shores, deer for forest edges, the invasive tiger for dense forest far from the camp, and the domestic horses and chickens for open meadows near the camp. Each species is split into herds; for each herd the spawner samples 150 walkable points, discards steep ones and those too close to other herds, scores the rest with the weighted sum of features and picks one of the five best at random, so that placements are habitat-consistent but vary between games. Herd members are placed within 12 m of the chosen point. Compared with random walkable points (water 0.15, forest 0.30, forest edge 0.17, meadow 0.46), moose spawned at water 0.96, tigers at forest 0.90, deer at forest edge 0.82 and horses in meadows at 0.98 on average over two test runs.
+
+> The same habitat ratings keep the animals in their zones during the game. When an animal in the Wander state picks its next destination, it samples six points within 10 m and walks to the one that suits its species best; one time in five it takes a random point instead, so that animals still roam. Hungry animals likewise prefer grass patches in their own habitat. In three 10-minute test runs at 4× speed, the animals kept 87–89% of their spawn habitat rating with this attraction, against 45% with purely random wandering.

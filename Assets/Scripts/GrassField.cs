@@ -68,23 +68,26 @@ public class GrassField : MonoBehaviour
         Debug.Log($"GrassField: {grassLayers.Length} grass layers, {OriginalTufts} tufts");
     }
 
-    // Looks for the spot with the most grass within radius. Returns false if there is none worth walking to.
-    public bool FindGrass(Vector3 from, float radius, out Vector3 spot)
+    // Looks for a grassy spot within radius. Without a preference it takes the spot with the most grass;
+    // with one (e.g. the species' habitat rating) any spot with enough grass will do, and the preferred one wins.
+    public bool FindGrass(Vector3 from, float radius, out Vector3 spot, System.Func<Vector3, float> preference = null)
     {
         spot = from;
-        int best = minTuftsForSpot - 1;
+        float bestScore = float.NegativeInfinity;
         for (int i = 0; i < 30; i++)
         {
             Vector2 offset = Random.insideUnitCircle * radius;
             Vector3 point = from + new Vector3(offset.x, 0f, offset.y);
             if (!ToCell(point, out int x, out int z)) continue;
             int tufts = TuftsAround(x, z);
-            if (tufts <= best) continue;
+            if (tufts < minTuftsForSpot) continue;
+            float score = preference == null ? tufts : Mathf.Min(tufts, 12) / 12f + preference(point);
+            if (score <= bestScore) continue;
             if (!NavMesh.SamplePosition(point, out NavMeshHit hit, 1.5f, NavMesh.AllAreas)) continue;
-            best = tufts;
+            bestScore = score;
             spot = hit.position;
         }
-        return best >= minTuftsForSpot;
+        return bestScore > float.NegativeInfinity;
     }
 
     public int TuftsAround(Vector3 point) => ToCell(point, out int x, out int z) ? TuftsAround(x, z) : 0;

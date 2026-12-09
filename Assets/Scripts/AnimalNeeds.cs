@@ -39,6 +39,7 @@ public class AnimalNeeds : MonoBehaviour
     private enum Phase { None, Walking, Feeding }
     private Phase phase;
     private AnimalFSM fsm;
+    private AnimalData species;
     private NavMeshAgent agent;
     private InlandWater water;
     private float phaseStart, nextBite, retryAt;
@@ -58,7 +59,7 @@ public class AnimalNeeds : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
         water = FindAnyObjectByType<InlandWater>();
 
-        AnimalData species = GetComponent<Animal>() != null ? GetComponent<Animal>().species : null;
+        species = GetComponent<Animal>() != null ? GetComponent<Animal>().species : null;
         Grazes = species != null && species.grazes;
         Drinks = species != null && species.drinks && water != null && water.basins != null && water.basins.Length > 0;
         if (Grazes) _ = GrassField.Instance; // make sure the grass is ready
@@ -103,8 +104,8 @@ public class AnimalNeeds : MonoBehaviour
                 state = AnimalFSM.State.Drink;
                 return true;
             }
-            if (!drink && hungry && (GrassField.Instance.FindGrass(transform.position, grassSearchRadius, out Vector3 grass) ||
-                                     GrassField.Instance.FindGrass(transform.position, 2f * grassSearchRadius, out grass)))
+            if (!drink && hungry && (GrassField.Instance.FindGrass(transform.position, grassSearchRadius, out Vector3 grass, HabitatRating) ||
+                                     GrassField.Instance.FindGrass(transform.position, 2f * grassSearchRadius, out grass, HabitatRating)))
             {
                 StartWalking(grass);
                 state = AnimalFSM.State.Graze;
@@ -172,7 +173,7 @@ public class AnimalNeeds : MonoBehaviour
         if (eaten > 0) return true;
 
         // This patch is finished: take a few steps to the next one
-        if (GrassField.Instance.FindGrass(transform.position, nextPatchRadius, out Vector3 next))
+        if (GrassField.Instance.FindGrass(transform.position, nextPatchRadius, out Vector3 next, HabitatRating))
         {
             StartWalking(next);
             return true;
@@ -180,6 +181,11 @@ public class AnimalNeeds : MonoBehaviour
         retryAt = Time.time + retryAfter;
         return false;
     }
+
+    // How well a place suits this species (from the spawner's habitat settings): grass in its own zone comes first
+    // (Habitat Pull 0 on the spawner switches every habitat attraction off, this one included)
+    float HabitatRating(Vector3 point) =>
+        AnimalSpawner.Instance != null && AnimalSpawner.Instance.habitatPull > 0f ? AnimalSpawner.Instance.HabitatRating(species, point) : 0f;
 
     void StartWalking(Vector3 destination)
     {

@@ -66,6 +66,8 @@ Il terreno salva l'erba in **celle da 1,5 m**: 512 × 512 celle sulla mappa di 7
 
 **Una copia del terreno.** Il gioco cambia una copia dei dati del terreno, creata all'avvio. Nell'editor, cambiare i dati originali vorrebbe dire modificare il file del terreno nel progetto ogni volta che si gioca.
 
+**Dal 10 dicembre 2026** l'animale non prende più la macchia con più erba, ma tra quelle abbastanza fitte sceglie la più adatta alla sua specie. Così il pascolo non lo porta fuori dalla sua zona. Il motivo è in `spawn-per-habitat.md`, capitolo 10.
+
 ## 7. Bere: trovare la riva
 
 I laghi sono le ellissi generate dal generatore (`InlandWater.basins`). Per ogni lago entro 80 m l'animale cerca il punto della riva verso di sé:

@@ -36,6 +36,7 @@ public class AnimalFSM : MonoBehaviour
     private float fleeRepathTimer;
     private GameObject sickMarker;
     private AnimalNeeds needs; // hunger and thirst: when to graze or drink, and how
+    private AnimalData species;
 
     void Start()
     {
@@ -50,6 +51,7 @@ public class AnimalFSM : MonoBehaviour
         if (agent == null) agent = GetComponent<NavMeshAgent>();
         if (mover == null) mover = GetComponent<CreatureMover>();
         if (perception == null) perception = GetComponent<AnimalPerception>();
+        species = GetComponent<Animal>() != null ? GetComponent<Animal>().species : null;
         needs = GetComponent<AnimalNeeds>();
         if (needs == null) needs = gameObject.AddComponent<AnimalNeeds>();
 
@@ -167,7 +169,11 @@ public class AnimalFSM : MonoBehaviour
                 timer += Time.deltaTime;
                 if (timer >= wanderTimer)
                 {
-                    if (TryGetNavPoint(transform.position + Random.insideUnitSphere * wanderRadius, wanderRadius, out Vector3 newPos))
+                    Vector3 wanderTarget = transform.position + Random.insideUnitSphere * wanderRadius;
+                    // Prefer places that suit the species (lake shore, forest, meadow...), so animals stay in their zones
+                    if (AnimalSpawner.Instance != null)
+                        wanderTarget = AnimalSpawner.Instance.PickWanderTarget(species, transform.position, wanderRadius, wanderTarget);
+                    if (TryGetNavPoint(wanderTarget, wanderRadius, out Vector3 newPos))
                     {
                         if (agent != null) agent.SetDestination(newPos);
                     }

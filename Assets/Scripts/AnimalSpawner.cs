@@ -11,6 +11,8 @@ using UnityEngine.AI;
 //    and picks one of the best. Groups of the same species stay far apart.
 // 4. Puts the members of the group close together around that place.
 // A species with no entry in "Habitats" is spread out one by one at random, like before.
+// During the game the same habitat ratings pull wandering animals back towards their zones
+// (AnimalFSM asks PickWanderTarget for each new wander point).
 // Put this on one empty GameObject in the scene.
 [DefaultExecutionOrder(-100)] // run before the animals' own Start
 public class AnimalSpawner : MonoBehaviour
@@ -60,7 +62,17 @@ public class AnimalSpawner : MonoBehaviour
     public int candidates = 150;             // places tried for each group
     public int pickAmongBest = 5;            // the group goes to one of this many best places
 
+    [Header("Wandering")]
+    [Tooltip("How often a wander point is chosen for the habitat instead of at random (0 = never, 1 = always)")]
+    [Range(0f, 1f)] public float habitatPull = 0.8f;
+    public int wanderCandidates = 6;         // points compared for each habitat-driven wander step
+
+    public static AnimalSpawner Instance { get; private set; }
+
     private readonly List<Vector3> usedPoints = new List<Vector3>();
+    private HabitatMap map;
+
+    void Awake() => Instance = this;
 
     void Start()
     {
@@ -79,7 +91,7 @@ public class AnimalSpawner : MonoBehaviour
         }
 
         Animal[] animals = FindObjectsByType<Animal>(FindObjectsInactive.Exclude);
-        var map = new HabitatMap(centre, minDistance, maxDistance);
+        map = new HabitatMap(centre, minDistance, maxDistance);
 
         // 2-4. Place each species, group by group
         foreach (var species in animals.GroupBy(a => a.species).OrderBy(g => g.Key != null ? g.Key.animalID : ""))
@@ -119,6 +131,34 @@ public class AnimalSpawner : MonoBehaviour
     }
 
     // Tries many places and returns one of the best for this habitat
+    // How well a point suits a species (0 if the species has no habitat settings)
+    public float HabitatRating(AnimalData species, Vector3 point)
+    {
+        Habitat habitat = species != null ? habitats?.FirstOrDefault(h => h != null && h.species == species) : null;
+        return habitat == null || map == null ? 0f : habitat.Rate(map.Read(point));
+    }
+
+    // Next wander point for an animal: among a few random points around it, the one that suits its
+    // species best. Now and then (1 - habitatPull) just the random point, so animals still roam.
+    public Vector3 PickWanderTarget(AnimalData species, Vector3 from, float radius, Vector3 randomTarget)
+    {
+        Habitat habitat = species != null ? habitats?.FirstOrDefault(h => h != null && h.species == species) : null;
+        if (habitat == null || map == null || Random.value > habitatPull) return randomTarget;
+
+        Vector3 best = randomTarget;
+        float bestRating = float.NegativeInfinity;
+        for (int i = 0; i < wanderCandidates; i++)
+        {
+            Vector2 offset = Random.insideUnitCircle * radius;
+            Vector3 point = from + new Vector3(offset.x, 0f, offset.y);
+            HabitatMap.Features features = map.Read(point);
+            if (features.slope > maxSlope) continue;
+            float rating = habitat.Rate(features);
+            if (rating > bestRating) { bestRating = rating; best = point; }
+        }
+        return best;
+    }
+
     bool TryFindHerdPlace(Vector3 centre, HabitatMap map, Habitat habitat, List<Vector3> herdCentres,
         out Vector3 place, out float rating)
     {

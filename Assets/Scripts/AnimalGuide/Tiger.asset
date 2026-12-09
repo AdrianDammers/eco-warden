@@ -20,6 +20,6 @@ MonoBehaviour:
   huntingQuota: 0
   description: Not native to Europe. In this game a tiger has escaped from a private animal park and threatens the local wildlife.
   identificationFeatures: Large orange cat with black stripes and a long tail.
-  habitat: Originally forests and grasslands in Asia. Here it roams the whole forest.
+  habitat: Forests and grasslands in Asia.
   behaviour: Solitary predator that hunts deer and other animals.
   gameplayHint: Invasive predator. Shooting it protects the native wildlife.

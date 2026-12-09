@@ -17,6 +17,8 @@ public class AnimalFSM : MonoBehaviour
     public float safeDistance = 15.0f;  // stop fleeing when the player is further away than this...
     public float minFleeTime = 4.0f;    // ...and the animal has fled for at least this long
     public float fleeStep = 7.0f;       // how far ahead each flee point is picked
+    public float fleeRepathTime = 0.5f; // how often a new flee point is picked
+    public float arriveDistance = 0.5f; // close enough to the destination = stop
     public float wanderRadius = 10f;
     public float wanderTimer = 5f;
 
@@ -31,6 +33,7 @@ public class AnimalFSM : MonoBehaviour
 
     private float timer;
     private float fleeTimer;
+    private float fleeRepathTimer;
     private GameObject sickMarker;
 
     void Start()
@@ -131,6 +134,7 @@ public class AnimalFSM : MonoBehaviour
         else if (noticedPlayer)
         {
             // Seeing or hearing the player always (re)starts the flight
+            if (currentState != State.Flee) fleeRepathTimer = fleeRepathTime; // pick a flee point right away
             currentState = State.Flee;
             fleeTimer = 0f;
         }
@@ -174,12 +178,19 @@ public class AnimalFSM : MonoBehaviour
                     awayDir = transform.forward;
                 }
 
-                Vector3 fleePos = transform.position + awayDir.normalized * fleeStep;
-
-                // Only use the point if it is on the NavMesh
-                if (TryGetNavPoint(fleePos, fleeStep, out Vector3 navFleePos))
+                // Pick a new flee point a few times per second, not every frame
+                // (a new path every frame made the animals jitter)
+                fleeRepathTimer += Time.deltaTime;
+                if (fleeRepathTimer >= fleeRepathTime)
                 {
-                    if (agent != null) agent.SetDestination(navFleePos);
+                    fleeRepathTimer = 0f;
+                    Vector3 fleePos = transform.position + awayDir.normalized * fleeStep;
+
+                    // Only use the point if it is on the NavMesh
+                    if (TryGetNavPoint(fleePos, fleeStep, out Vector3 navFleePos))
+                    {
+                        if (agent != null) agent.SetDestination(navFleePos);
+                    }
                 }
                 isRunning = true;
                 break;
@@ -210,7 +221,18 @@ public class AnimalFSM : MonoBehaviour
         Vector3 worldDelta = targetPosition - transform.position;
         worldDelta.y = 0f;
 
-        if (mover != null && worldDelta.magnitude > 0.2f)
+        // Only walk while there is a path that is not finished yet.
+        // Without a path, steeringTarget is just the animal's own position, so it
+        // "walked" towards itself and turned back and forth on the spot.
+        bool hasPath = agent != null && agent.hasPath;
+        bool arrived = hasPath && !agent.pathPending && agent.remainingDistance <= arriveDistance;
+        if (arrived)
+        {
+            agent.ResetPath(); // clear the path so the animal doesn't overshoot and walk back
+        }
+        bool shouldMove = hasPath && !arrived;
+
+        if (mover != null && shouldMove && worldDelta.magnitude > 0.1f)
         {
             // CreatureMover reads the axis relative to the target direction,
             // so "forward" (0, 1) means "move towards the target".

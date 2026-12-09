@@ -5,6 +5,9 @@ using TMPro;
 
 public class AnimalGuideUI : MonoBehaviour
 {
+    // GameFlowManager listens to this to know which pages the player has read
+    public static event System.Action<string> OnAnimalOpened;
+
     [Header("Database")]
     [SerializeField] private AnimalDatabase database;
 
@@ -74,6 +77,7 @@ public class AnimalGuideUI : MonoBehaviour
             detailsPanel.SetActive(true);
 
             Debug.Log("Opened animal guide: " + animal.speciesName);
+            OnAnimalOpened?.Invoke(animalID);
         }
         else
         {

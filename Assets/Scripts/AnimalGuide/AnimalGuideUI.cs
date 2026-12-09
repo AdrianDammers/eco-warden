@@ -24,6 +24,7 @@ public class AnimalGuideUI : MonoBehaviour
     [SerializeField] private TMP_Text detailBehaviour;
 
     [Header("Animal Buttons")]
+    [SerializeField] private Button tigerButton;
     [SerializeField] private Button mooseButton;
     [SerializeField] private Button chickenButton;
     [SerializeField] private Button horseButton;
@@ -45,7 +46,8 @@ public class AnimalGuideUI : MonoBehaviour
         detailsPanel.SetActive(false);
 
         // Animal buttons
-        mooseButton.onClick.AddListener(() => ShowAnimal("tiger")); // the moose page now shows the tiger (no free moose model)
+        tigerButton.onClick.AddListener(() => ShowAnimal("tiger"));
+        mooseButton.onClick.AddListener(() => ShowAnimal("moose"));
         chickenButton.onClick.AddListener(() => ShowAnimal("chicken"));
         horseButton.onClick.AddListener(() => ShowAnimal("horse"));
         deerButton.onClick.AddListener(() => ShowAnimal("deer"));

@@ -336,8 +336,9 @@ public class GameFlowManager : MonoBehaviour
         Transform fire = new GameObject("Campfire").transform;
         fire.position = position;
 
-        Material wood = MakeMaterial("Universal Render Pipeline/Lit", new Color(0.35f, 0.22f, 0.12f));
-        Material flame = MakeMaterial("Universal Render Pipeline/Unlit", new Color(1f, 0.55f, 0.1f));
+        // Loaded from Resources: Shader.Find alone fails in builds, because Unity leaves out shaders no asset uses
+        Material wood = Resources.Load<Material>("Campfire/CampfireWood");
+        Material flame = Resources.Load<Material>("Campfire/CampfireFlame");
 
         // Three logs in a star shape
         for (int i = 0; i < 3; i++)
@@ -364,12 +365,5 @@ public class GameFlowManager : MonoBehaviour
         part.transform.localScale = scale;
         part.transform.localEulerAngles = rotation;
         part.GetComponent<Renderer>().sharedMaterial = material;
-    }
-
-    Material MakeMaterial(string shaderName, Color color)
-    {
-        Material material = new Material(Shader.Find(shaderName));
-        material.color = color;
-        return material;
     }
 }

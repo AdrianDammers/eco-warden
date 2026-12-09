@@ -51,7 +51,7 @@ Sick: non mangia e non beve
 2. **Cammino.** Va verso il posto al passo, alla velocità di Wander.
    - Se si blocca, per esempio su una riva ripida o con un altro animale in mezzo, e il posto è a meno di 3 m, mangia o beve lì.
    - Se è più lontano rinuncia, come anche dopo 60 secondi senza arrivare.
-3. **Pasto.** Abbassa la testa e mangia o beve finché è sazio.
+3. **Pasto.** Abbassa la testa e mangia o beve finché è sazio. Come rete di sicurezza, un pasto non dura mai più di 30 secondi.
 4. **Interruzione.** La macchina a stati controlla sempre prima se l'animale vede il giocatore o sente uno sparo. In quel caso passa a Flee, il pasto finisce e la testa si rialza.
 
 ## 6. Brucare: l'erba come risorsa
@@ -70,31 +70,34 @@ Il terreno salva l'erba in **celle da 1,5 m**: 512 × 512 celle sulla mappa di 7
 
 I laghi sono le ellissi generate dal generatore (`InlandWater.basins`). Per ogni lago entro 80 m l'animale cerca il punto della riva verso di sé:
 1. parte dall'interno del lago, lungo la linea che va dal centro all'animale;
-2. va verso l'esterno a piccoli passi, fino al primo punto in cui il terreno è sopra il livello dell'acqua;
-3. sceglie il punto camminabile più vicino a quello;
-4. tra i laghi possibili tiene il più vicino.
+2. va verso l'esterno a piccoli passi, fino al primo punto in cui l'acqua è profonda al massimo 20 cm ed è camminabile. Il NavMesh esclude solo l'acqua più profonda di 45 cm, quindi l'animale può fermarsi proprio sul bordo;
+3. tra i laghi possibili tiene il più vicino.
 
-Mentre beve si gira verso l'acqua. La sete scende a zero in 6 secondi a testa bassa.
+Mentre beve si gira verso il centro del lago e abbassa la testa fino alla superficie dell'acqua, non fino al fondo. La sete scende a zero in 6 secondi a testa bassa.
 
 Gli animali lontani più di 80 m da ogni lago non vanno a bere: per esempio i polli vicino al campo. Così le specie restano nelle loro zone e non attraversano tutta la mappa per bere.
 
 ## 8. Abbassare la testa senza animazioni
 
 Nel pacchetto degli animali c'è un'animazione per mangiare solo per il cavallo, e il suo controller non la usa. I file del pacchetto non li modifichiamo, quindi la testa si abbassa via codice, allo stesso modo per tutte le specie:
-1. **Le ossa.** In tutti gli erbivori la testa è l'osso `scull`. La radice del collo è il primo osso sopra la testa che non ha altri figli oltre al collo: per esempio, nel cervo `spine.006`, attaccato al busto da cui partono le zampe davanti.
-2. **L'angolo.** Dopo l'animazione, a ogni fotogramma, si calcola l'angolo di cui ruotare il collo attorno alla sua radice. L'angolo porta la testa a un'altezza dal suolo pari al 30% dell'altezza della radice del collo. Così va bene sia per il cavallo sia per il pollo.
+1. **Le ossa.** Negli erbivori la testa è l'osso `scull`. Nella tigre, che ha uno scheletro diverso, è l'osso che porta la mascella (`jaw`). La radice del collo si trova salendo dalla testa finché l'osso sopra ha un solo figlio: per esempio, nel cervo `spine.006`, attaccato al busto da cui partono le zampe davanti.
+2. **L'angolo.** Dopo l'animazione, a ogni fotogramma, si calcola l'angolo di cui ruotare il collo attorno alla sua radice. L'angolo porta la testa a un'altezza dal suolo pari al 30% dell'altezza della radice del collo. Così va bene sia per il cavallo sia per il pollo. Il collo però non punta mai più di 60° sotto l'orizzontale: l'alce ha un collo corto e quasi orizzontale, e senza questo limite la testa finiva ripiegata verso le zampe.
 3. **La rotazione.** Si ruota il collo attorno all'asse destro dell'animale, con una transizione morbida in circa mezzo secondo all'andata e al ritorno.
 
 Se l'animazione non scrive la posa in un fotogramma, per esempio quando l'animale è fuori dallo schermo, si riparte dall'ultima posa animata. Così la rotazione non si somma fotogramma dopo fotogramma.
 
 ## 9. Risultati
 
-Due partite di prova del 9 dicembre 2026, con una build di sviluppo e uno script di test poi tolto. I file completi sono in `Art/Needs/needs_check_run*.txt`.
+Tutte le prove sono del 9 dicembre 2026, con build di sviluppo e script di test poi tolti.
 
-**Preparazione:**
-- il test rende affamati tutti i 25 erbivori;
+### Prime due partite
+
+Il test:
+- rende affamati tutti i 25 erbivori;
 - rende assetati gli animali che hanno un lago a meno di 60 m, cioè 10 nella prima partita e 8 nella seconda;
 - poi lascia andare il gioco per 100 secondi a velocità 4×.
+
+I file sono in `Art/Needs/needs_check_run*.txt`.
 
 | | Partita 1 | Partita 2 |
 |---|---|---|
@@ -106,27 +109,42 @@ Due partite di prova del 9 dicembre 2026, con una build di sviluppo e uno script
 | Acqua più profonda raggiunta da un animale | 0,00 m | 0,00 m |
 | Ciuffi ricresciuti in 70 s senza fame | 90 | 146 |
 
-**Verificato anche:**
-- uno sparo vicino a un animale che mangia lo fa scappare, e il pasto si interrompe;
-- i malati non mangiano e non bevono;
-- nessuna eccezione nel log.
+### Prova completa, dopo le correzioni del capitolo 10
 
-**Immagini:**
-- `Art/Needs/grazing_deer.png`: cervo che bruca al margine del bosco;
-- `Art/Needs/grazing_deer_2.png`: cervo che bruca nel prato;
-- `Art/Needs/drinking_moose.png`: alce che beve sulla riva.
+Il file è `Art/Needs/full_check.txt`.
 
-**Non verificato:** il gioco nell'editor in Play mode. Ho provato solo la build.
+- **Ogni specie:** cervo, cavallo, pollo e alce brucano; tigre, cavallo e alce bevono. Dopo 1,5 secondi chi beve è girato verso il centro del lago, entro 2°.
+- **L'erba sparisce davvero:** una macchia è passata da 3 ciuffi a 0 durante il pasto. Il confronto è in `Art/Needs/grass_before_after.png`.
+- **Fluidità**, con una finestra di 1280 × 720 su questo Mac:
+  - 95 fotogrammi al secondo senza nessuno che mangia;
+  - 96 con 4 animali che mangiano;
+  - un solo fotogramma sopra i 50 ms in 10 secondi.
+- **10 minuti di gioco a velocità 4×:**
+  - 269 pasti;
+  - il pasto più lungo, contando anche gli spostamenti tra una macchia e l'altra, è durato 100 secondi;
+  - l'erba non è mai scesa sotto il 99,4% di quella iniziale;
+  - nessun animale è entrato in acqua alta, e ci sono ancora tutti e 30 gli animali.
+- **Il resto del gioco non è cambiato:** guida, caccia, punteggio, tramonto e riepilogo funzionano. Un animale colpito mentre mangia muore e smette di mangiare.
+- **Nessuna eccezione nel log.**
+
+**Immagini in `Art/Needs/`:**
+- `graze_deer.png`, `graze_horse.png`, `graze_chicken.png`, `graze_moose.png`: le specie mentre brucano;
+- `drink_tiger.png`, `drink_horse.png`, `drink_moose.png`: le specie mentre bevono.
+
+**Non verificato:** il gioco nell'editor in Play mode. Ho provato solo le build.
 
 ## 10. Problemi incontrati
 
 - **Animali bloccati sulla riva.** Nella prima versione un cavallo ha passato 220 secondi a cercare di bere: non arrivava mai al punto e ci riprovava di continuo. Ora, se in 3 secondi non si avvicina di almeno 30 cm, beve lì quando il punto è a meno di 3 m, altrimenti rinuncia.
 - **Troppa fame.** Con 0,04 di fame per ciuffo gli animali restavano affamati a lungo e passavano da una macchia all'altra. Con 0,08 un pasto finisce in 15–20 ciuffi, cioè circa 10 morsi.
 - **Nessuna erba vicino.** Un alce nel bosco vicino al lago non trovava erba entro 20 m. Ora la ricerca si allarga a 40 m.
+- **La tigre non smetteva mai di bere.** La tigre non ha l'osso `scull`, quindi la testa non si abbassava mai. E la sete scende solo a testa bassa, così una tigre è rimasta 533 secondi sulla riva. Ora la testa della tigre si trova dalla mascella, la testa si abbassa anche senza ossa del collo, e c'è il limite di 30 secondi per pasto.
+- **Chi beve non arrivava all'acqua.** Il cavallo si fermava a 2–3 m dall'acqua e abbassava la testa sull'erba. Ora il punto di arrivo è sul bordo, anche nell'acqua bassa, e la testa scende fino alla superficie dell'acqua.
+- **La testa dell'alce ripiegata.** Era il problema del collo corto, risolto con il limite di 60°.
 
 ## 11. Limiti e sviluppi
 
-- **La testa si abbassa ruotando il collo in un pezzo solo**, non con un'animazione vera. Da lontano funziona, da vicino il collo è un po' rigido.
+- **La testa si abbassa ruotando il collo in un pezzo solo**, non con un'animazione vera. Da lontano funziona, da vicino il collo è un po' rigido. L'alce, con il collo corto, non arriva del tutto a terra.
 - **I gruppi non mangiano insieme:** ogni animale decide da solo.
 - **Gli animali lontani più di 80 m da un lago non bevono mai.** La sete resta alta, ma non ha effetti.
 - **Fame e sete non hanno conseguenze**, per esempio un animale che si indebolisce. Sono solo un motivo per muoversi.
@@ -134,4 +152,4 @@ Due partite di prova del 9 dicembre 2026, con una build di sviluppo e uno script
 
 ## 12. Testo breve per la relazione (in inglese)
 
-> To make the agents interact with the generated environment, herbivores now have hunger and thirst, two needs in [0, 1] that grow over time (about 90 s and 150 s to reach 1, randomised per animal). When a need reaches 1 in the Wander state, the finite state machine moves to one of two new states, Graze or Drink. A GrassField component turns the terrain's grass detail layers, stored in 1.5 m cells with 0–4 tufts each, into a resource: the animal walks to the densest walkable patch within 20 m (40 m if none), takes a bite every 1.5 s that removes one tuft from each cell of the 3 × 3 block under its head, and moves on to the next patch until it is full; eaten tufts grow back one every 30 s, on a runtime copy of the terrain data. For drinking, the animal walks to the closest dry, walkable point on the shore of the nearest generated lake within 80 m and turns towards the water. The neck is bent procedurally from its root so that the head reaches the ground, since the asset pack has no eating animations. Seeing the player or hearing a shot still switches the animal to Flee, which ends the meal. In two test runs, 34 of 36 healthy hungry herbivores grazed, 16 of 18 thirsty animals drank, and no animal entered deep water.
+> To make the agents interact with the generated environment, herbivores now have hunger and thirst, two needs in [0, 1] that grow over time (about 90 s and 150 s to reach 1, randomised per animal). When a need reaches 1 in the Wander state, the finite state machine moves to one of two new states, Graze or Drink. A GrassField component turns the terrain's grass detail layers, stored in 1.5 m cells with 0–4 tufts each, into a resource: the animal walks to the densest walkable patch within 20 m (40 m if none), takes a bite every 1.5 s that removes one tuft from each cell of the 3 × 3 block under its head, and moves on to the next patch until it is full; eaten tufts grow back one every 30 s, on a runtime copy of the terrain data. For drinking, the animal walks to the closest walkable point at the edge of the nearest generated lake within 80 m (water at most 20 cm deep), turns towards the water and lowers its head to the surface. The neck is bent procedurally from its root so that the head reaches the ground, with the neck kept at most 60° below the horizon, since the asset pack has no eating animations. Seeing the player or hearing a shot still switches the animal to Flee, which ends the meal. In two test runs, 34 of 36 healthy hungry herbivores grazed and 16 of 18 thirsty animals drank. In a further 10-minute run at 4× speed, the animals had 269 meals, the grass never dropped below 99.4% of its starting amount, no animal entered deep water, and the frame rate was unchanged (95 fps).

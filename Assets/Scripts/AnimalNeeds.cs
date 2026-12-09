@@ -23,12 +23,14 @@ public class AnimalNeeds : MonoBehaviour
     [Header("Drinking")]
     public float waterSearchRadius = 80f; // lakes further than this are ignored
     public float drinkTime = 6f;          // seconds of drinking from thirsty to full
+    public float standDepth = 0.2f;       // stands with its front in water up to this deep, so its head reaches the water
 
     [Header("Movement")]
     public float giveUpAfter = 60f;       // seconds to reach the spot before giving up
     public float closeEnough = 3f;        // if the animal gets stuck this close to the spot, it eats or drinks there
     public float retryAfter = 10f;        // when nothing was found, wait before looking again
     public float headSpeed = 1.5f;        // how fast the head goes down and up (0-1 per second)
+    public float maxMealTime = 30f;       // safety net: a meal never lasts longer than this
 
     public bool Grazes { get; private set; }
     public bool Drinks { get; private set; }
@@ -41,6 +43,7 @@ public class AnimalNeeds : MonoBehaviour
     private InlandWater water;
     private float phaseStart, nextBite, retryAt;
     private Vector3 waterPoint;
+    private float drinkLevel; // water surface of the lake it drinks from
     private Vector3 spot;
     private float lastDistanceLeft, nextProgressCheck;
 
@@ -140,6 +143,12 @@ public class AnimalNeeds : MonoBehaviour
             nextBite = Time.time + biteInterval;
         }
         if (phase != Phase.Feeding) return false;
+        if (Time.time - phaseStart > maxMealTime)
+        {
+            if (state == AnimalFSM.State.Drink) thirst = 0f;
+            retryAt = Time.time + retryAfter;
+            return false;
+        }
 
         if (state == AnimalFSM.State.Drink)
         {
@@ -182,7 +191,7 @@ public class AnimalNeeds : MonoBehaviour
         nextProgressCheck = Time.time + 3f;
     }
 
-    // The point on the nearest lake shore where the ground is dry but the water is right there
+    // The point on the nearest lake shore where the water is shallow enough to stand in
     bool FindDrinkSpot(out Vector3 shore)
     {
         shore = transform.position;
@@ -195,22 +204,21 @@ public class AnimalNeeds : MonoBehaviour
             Vector2 away = me - basin.center;
             if (away.sqrMagnitude < 0.01f) away = Vector2.right;
             float nd = basin.NormalizedDistance(me);
-            // Walk outwards from the centre along the line to the animal until the ground is above the water
-            for (float t = 0.85f; t <= 1.35f; t += 0.025f)
+            // Walk outwards from the centre along the line to the animal until the water is shallow and walkable
+            for (float t = 0.85f; t <= 1.4f; t += 0.02f)
             {
                 Vector2 p = basin.center + away * (t / nd);
                 var point = new Vector3(p.x, 0f, p.y);
                 point.y = terrain.SampleHeight(point) + terrain.transform.position.y;
-                if (point.y < basin.level - 0.05f) continue;
-                float distance = Vector2.Distance(me, p);
-                if (distance < bestDistance && NavMesh.SamplePosition(point, out NavMeshHit hit, 2f, NavMesh.AllAreas))
-                {
-                    bestDistance = distance;
-                    shore = hit.position;
-                    Vector2 inwards = basin.center + away * ((t - 0.15f) / nd);
-                    waterPoint = new Vector3(inwards.x, basin.level, inwards.y);
-                    found = true;
-                }
+                if (basin.level - point.y > standDepth) continue;
+                if (Vector2.Distance(me, p) >= bestDistance) break;
+                if (!NavMesh.SamplePosition(point, out NavMeshHit hit, 1f, NavMesh.AllAreas)) continue;
+                bestDistance = Vector2.Distance(me, p);
+                shore = hit.position;
+                Vector2 inwards = basin.center + away * ((t - 0.2f) / nd);
+                waterPoint = new Vector3(inwards.x, basin.level, inwards.y);
+                drinkLevel = basin.level;
+                found = true;
                 break;
             }
         }
@@ -219,11 +227,15 @@ public class AnimalNeeds : MonoBehaviour
 
     Vector3 MouthPosition() => head != null ? head.position : transform.position + transform.forward;
 
-    // Every herbivore rig has a "scull" bone; the neck is the chain of single-child bones above it
+    // The head is the "scull" bone (herbivores) or the bone that carries the "jaw" (tiger);
+    // the neck is the chain of single-child bones above it
     void FindNeck()
     {
         foreach (Transform bone in GetComponentsInChildren<Transform>(true))
+        {
             if (bone.name == "scull") { head = bone; break; }
+            if (bone.name == "jaw" && head == null) head = bone.parent;
+        }
         if (head == null) return;
         neckRoot = head.parent;
         while (neckRoot.parent != null && neckRoot.parent.childCount == 1 && neckRoot.parent != transform)
@@ -233,9 +245,9 @@ public class AnimalNeeds : MonoBehaviour
 
     void LateUpdate()
     {
-        if (neckRoot == null) return;
         float target = phase == Phase.Feeding && fsm.enabled ? 1f : 0f;
         headWeight = Mathf.MoveTowards(headWeight, target, headSpeed * Time.deltaTime);
+        if (neckRoot == null) return;
 
         // If the Animator did not write the pose this frame (off screen), start again from the last animated pose
         if (neckRoot.localRotation == lastApplied) neckRoot.localRotation = lastAnimated;
@@ -250,9 +262,12 @@ public class AnimalNeeds : MonoBehaviour
             float up = toHead.y;
             float length = new Vector2(forward, up).magnitude;
             float ground = terrain != null ? terrain.SampleHeight(head.position) + terrain.transform.position.y : transform.position.y;
+            if (fsm.currentState == AnimalFSM.State.Drink) ground = Mathf.Max(ground, drinkLevel); // down to the water surface
             float clearance = 0.3f * Mathf.Max(0.1f, pivot.y - ground);
             float wantedUp = Mathf.Clamp(ground + clearance - pivot.y, -length, length);
-            float angle = Mathf.Atan2(up, forward) * Mathf.Rad2Deg - Mathf.Asin(wantedUp / Mathf.Max(length, 0.001f)) * Mathf.Rad2Deg;
+            // The neck may point at most 60 degrees below the horizon: a short neck (the moose) would otherwise fold the head back
+            float wantedElevation = Mathf.Max(-60f, Mathf.Asin(wantedUp / Mathf.Max(length, 0.001f)) * Mathf.Rad2Deg);
+            float angle = Mathf.Atan2(up, forward) * Mathf.Rad2Deg - wantedElevation;
             angle = Mathf.Clamp(angle, 0f, 85f) * Mathf.SmoothStep(0f, 1f, headWeight);
             neckRoot.rotation = Quaternion.AngleAxis(angle, transform.right) * neckRoot.rotation;
         }

@@ -1,0 +1,42 @@
+--- pictures of every species
+PASS deer grazes when hungry
+PASS horse grazes when hungry
+PASS chicken grazes when hungry
+PASS moose grazes when hungry
+PASS tiger drinks when thirsty
+tiger angle to the lake centre: 3 deg when it starts drinking, 2 deg 1.5 s later
+tiger drinking with water 0.00 m deep under it
+PASS horse drinks when thirsty
+horse angle to the lake centre: 52 deg when it starts drinking, 1 deg 1.5 s later
+horse drinking with water 0.10 m deep under it
+PASS moose drinks when thirsty
+moose angle to the lake centre: 1 deg when it starts drinking, 0 deg 1.5 s later
+moose drinking with water 0.00 m deep under it
+--- grass before and after
+tufts in the 3x3 cells of the patch: 3 -> 0
+PASS the patch has less grass after the meal
+--- frame rate
+nobody eating: 95 fps average, slowest frame 11 ms, frames over 50 ms: 0
+4 animals eating: 96 fps average, slowest frame 74 ms, frames over 50 ms: 1
+PASS grazing costs less than 15% of the frame rate (95 -> 96 fps)
+--- 10 minutes of game at 4x
+meals started: 269; grass 70217 at the start, lowest 70217, now 70346 of 70599
+longest time in Graze/Drink: 100 s (Horse_001 (1) (spawned 4))
+Chicken: states now Wander 5, Sick 1, Graze 1, hunger 0.76, thirst 0.62
+Deer: states now Sick 3, Wander 4, Graze 1, hunger 0.85, thirst 0.95
+Horse: states now Graze 3, Wander 4, hunger 0.59, thirst 0.78
+Moose: states now Drink 1, Wander 2, hunger 0.44, thirst 0.69
+Tiger: states now Wander 3, Sick 1, Drink 1, hunger 0.00, thirst 1.07
+PASS animals keep eating and drinking over time (269 meals in 10 min)
+PASS no animal gets stuck grazing or drinking (longest 100 s)
+PASS the grass is never overgrazed (lowest 70217 of 70599)
+PASS nobody walks into deep water (deepest 0.00 m)
+PASS all 30 animals still there
+--- game flow
+PASS still learning, rifle locked
+PASS reading the guide starts the hunt (phase Hunt)
+PASS scoring unchanged: tiger, 2 deer, a 3rd deer and a chicken give 5 (expected 5)
+PASS an animal shot while eating dies and stops eating (Horse_001 (1) (spawned 1))
+PASS sunset: return to camp, rifle locked (phase Return)
+PASS back at camp: recap shown (phase Recap)
+RESULT: ALL PASSED

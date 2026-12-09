@@ -19,7 +19,7 @@ internal sealed class ForestTerrainWindow : EditorWindow
     {
         parameters ??= ForestTerrainGenerator.LoadParameters();
         parameters.RestoreLegacyValleyDefaults();
-        minSize = new Vector2(340f, 335f);
+        minSize = new Vector2(340f, 430f);
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
     }
 
@@ -34,7 +34,9 @@ internal sealed class ForestTerrainWindow : EditorWindow
         using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
         {
             EditorGUI.BeginChangeCheck();
-            parameters.scale = EditorGUILayout.Slider("Scale", parameters.scale, 0.5f, 15f);
+            parameters.seed = EditorGUILayout.IntField(new GUIContent("Seed",
+                "Same seed, same landscape. Change it to get a different terrain, lakes and vegetation."), parameters.seed);
+            parameters.scale =EditorGUILayout.Slider("Scale", parameters.scale, 0.5f, 15f);
             parameters.octaves = EditorGUILayout.IntSlider("Octaves", parameters.octaves, 1, 6);
             parameters.lacunarity = EditorGUILayout.Slider("Lacunarity", parameters.lacunarity, 1f, 3f);
             parameters.persistence = EditorGUILayout.Slider("Persistence", parameters.persistence, 0f, 1f);
@@ -53,6 +55,18 @@ internal sealed class ForestTerrainWindow : EditorWindow
             parameters.transitionEnd = EditorGUILayout.Slider(new GUIContent("Rise End (m)",
                 "Distance from the center where the terrain reaches full edge relief."),
                 parameters.transitionEnd, parameters.valleyRadius + 1f, ForestTerrainGenerator.MaxTransitionDistance);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Lakes", EditorStyles.boldLabel);
+            parameters.lakeCount = EditorGUILayout.IntSlider(new GUIContent("Count",
+                "Lakes are placed in the lowest, flattest hollows of the valley, outside the camp clearing."),
+                parameters.lakeCount, 0, 5);
+            float minRadius = parameters.lakeMinRadius;
+            float maxRadius = parameters.lakeMaxRadius;
+            EditorGUILayout.MinMaxSlider(new GUIContent($"Radius ({minRadius:F0}-{maxRadius:F0} m)",
+                "Each lake gets a random size in this range."), ref minRadius, ref maxRadius, 15f, 70f);
+            parameters.lakeMinRadius = minRadius;
+            parameters.lakeMaxRadius = maxRadius;
 
             if (EditorGUI.EndChangeCheck())
             {

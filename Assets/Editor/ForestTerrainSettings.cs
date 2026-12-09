@@ -9,6 +9,9 @@ internal sealed class ForestTerrainSettings : ScriptableObject
         public const float DefaultLacunarity = 2f;
         public const float DefaultPersistence = 0.28f;
         public const int DefaultOctaves = 3;
+        public const int DefaultSeed = 2026;
+
+        public int seed = DefaultSeed;
 
         public float scale = 5f;
         public int octaves = DefaultOctaves;
@@ -23,6 +26,9 @@ internal sealed class ForestTerrainSettings : ScriptableObject
         public float outerRelief = 200f;
         public float valleyRadius = 145f;
         public float transitionEnd = 300f;
+        public int lakeCount = 3;
+        public float lakeMinRadius = 34f;
+        public float lakeMaxRadius = 52f;
 
         public Parameters Copy()
         {

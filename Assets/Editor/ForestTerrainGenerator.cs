@@ -15,7 +15,8 @@ public static partial class ForestTerrainGenerator
     private const string TerrainMaterialPath = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/TerrainLit.mat";
     private const string TerrainAssetPath = OutputFolder + "ForestTerrain.asset";
     private const string SettingsPath = OutputFolder + "ForestTerrainSettings.asset";
-    private const int Seed = 2026;
+    // Set from the settings at the start of each generation; every random step derives from it.
+    private static int Seed = TerrainParameters.DefaultSeed;
     private const int HeightResolution = 513;
     private const int TextureResolution = 512;
     private const float MapHalfSize = 384f;
@@ -72,7 +73,10 @@ public static partial class ForestTerrainGenerator
         if (environment != null)
             AlignEnvironment(environment.transform, previous, previousOrigin, generated);
         foreach (NavMeshAgent animal in animals)
+        {
+            MoveOutOfLakes(animal.transform); // the lakes move with the seed, an animal may now be standing in one
             SetElevation(animal.transform, GetSurfaceHeight(generated, Origin, animal.transform.position));
+        }
 
         if (terrain == null)
         {
@@ -117,7 +121,7 @@ public static partial class ForestTerrainGenerator
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException("Could not save the Eco-Warden scene.");
 
-        Debug.Log($"Generated Eco-Warden terrain with seed {Seed}. Verified connected NavMesh paths for {animals.Length} animals.");
+        Debug.Log($"Generated Eco-Warden terrain with seed {Seed} and {Lakes.Length} lakes. Verified connected NavMesh paths for {animals.Length} animals.");
     }
 
     internal static (TerrainData terrain, Mesh water) BuildPreview(TerrainParameters parameters)
@@ -145,6 +149,7 @@ public static partial class ForestTerrainGenerator
     internal static Material WaterMaterial => AssetDatabase.LoadAssetAtPath<Material>(OutputFolder + "InlandWater.mat");
     internal static Vector3 TerrainOrigin => Origin;
     internal static float WaterElevation => WaterLevel;
+    internal static InlandWater.Basin[] GeneratedLakes => Lakes.Select(lake => lake.basin).ToArray();
 
     private static TerrainData BuildTerrain(TerrainParameters parameters)
     {
@@ -156,8 +161,10 @@ public static partial class ForestTerrainGenerator
             size = Size
         };
 
+        Seed = parameters.seed;
         var random = new System.Random(Seed);
         var offset = new Vector2((float)random.NextDouble(), (float)random.NextDouble()) * 256f;
+        Lakes = PlaceLakes(parameters, offset);
         var heights = new float[HeightResolution, HeightResolution];
 
         for (int z = 0; z < HeightResolution; z++)
@@ -173,12 +180,37 @@ public static partial class ForestTerrainGenerator
     private static float GetElevation(Vector2 point, Vector2 offset, TerrainParameters parameters)
     {
         var worldPoint = new Vector2(Origin.x + point.x * Size.x, Origin.z + point.y * Size.z);
+        return CarveLakes(worldPoint, LandElevation(worldPoint, offset, parameters), offset);
+    }
+
+    // Height of the land at a world point before the lakes are carved
+    private static float LandElevation(Vector2 worldPoint, Vector2 offset, TerrainParameters parameters)
+    {
+        var point = new Vector2((worldPoint.x - Origin.x) / Size.x, (worldPoint.y - Origin.z) / Size.z);
         float noise = SampleFractalNoise(point, offset, parameters.scale, parameters.octaves,
             parameters.lacunarity, parameters.persistence);
         float progress = Mathf.InverseLerp(parameters.valleyRadius, parameters.transitionEnd, worldPoint.magnitude);
         float relief = Mathf.Lerp(parameters.valleyRelief, parameters.outerRelief, Mathf.SmoothStep(0f, 1f, progress));
-        float elevation = 9f + relief * Mathf.Clamp01(parameters.heightCurve.Evaluate(noise));
-        return CarveLakes(worldPoint, elevation, offset);
+        return 9f + relief * Mathf.Clamp01(parameters.heightCurve.Evaluate(noise));
+    }
+
+    // Pushes a point that ended up inside a lake out onto the bank, away from the lake's centre
+    private static void MoveOutOfLakes(Transform target)
+    {
+        foreach (var (basin, _) in Lakes)
+        {
+            var point = new Vector2(target.position.x, target.position.z);
+            float distance = basin.NormalizedDistance(point);
+            if (distance > 1.6f)
+                continue;
+
+            Vector2 direction = point - basin.center;
+            if (direction.sqrMagnitude < 0.01f)
+                direction = Vector2.right;
+            direction = new Vector2(direction.x / basin.radii.x, direction.y / basin.radii.y).normalized;
+            Vector2 bank = basin.center + 1.7f * new Vector2(direction.x * basin.radii.x, direction.y * basin.radii.y);
+            target.position = new Vector3(bank.x, target.position.y, bank.y);
+        }
     }
 
     private static float SampleFractalNoise(Vector2 point, Vector2 offset, float scale,

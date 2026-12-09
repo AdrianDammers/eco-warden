@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ForestTerrainSettings
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ForestTerrainSettings
   values:
+    seed: 2026
     scale: 7
     octaves: 3
     lacunarity: 2.1
@@ -45,3 +46,6 @@ MonoBehaviour:
     outerRelief: 220
     valleyRadius: 200
     transitionEnd: 350
+    lakeCount: 3
+    lakeMinRadius: 34
+    lakeMaxRadius: 52

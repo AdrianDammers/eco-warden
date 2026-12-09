@@ -26,7 +26,7 @@ $$
 h=9+\bigl(24+176\cdot\mathrm{smoothstep}(145,300,d)\bigr)C(n(p))
 $$
 
-Il generatore scava tre laghi nella vallata. I centri in metri sono `(−73, −65)`, `(−145, 83)` e `(146, 19)` nelle coordinate `(x, z)`. La superficie del primo lago è a 8 m e quella degli altri due è a 10,5 m. Le sponde dei due nuovi laghi digradano verso l’acqua e hanno una fascia aperta dagli alberi. Per ogni lago, $d$ è la distanza ellittica calcolata dividendo lo scarto dal centro per i suoi raggi lungo X e Z. Il fondo, rispettivamente a 2,5 m, 3,3 m e 3,9 m, sfuma nel terreno tramite $\mathrm{smoothstep}(0.54,1.38,d+0.14(P-0.5))$. I livelli alimentano anche i materiali di riva, i limiti di guado e le esclusioni della NavMesh in acqua profonda. [Generazione del rilievo](../Assets/Editor/ForestTerrainGenerator.cs) · [Generazione dei laghi](../Assets/Editor/ForestTerrainGenerator.Water.cs)
+Il generatore scava poi i laghi nella vallata. Le loro posizioni, grandezze e livelli non sono fissi: vengono cercati nelle conche del terreno a partire dal seed, come spiegato in [Laghi generati dal terreno](pcg-laghi-generati.md). Per ogni lago, $d$ è la distanza ellittica calcolata dividendo lo scarto dal centro per i suoi raggi lungo X e Z. Il fondo sfuma nel terreno tramite $\mathrm{smoothstep}(0.54,1.38,d+0.14(P-0.5))$. I livelli alimentano anche i materiali di riva, i limiti di guado e le esclusioni della NavMesh in acqua profonda. [Generazione del rilievo](../Assets/Editor/ForestTerrainGenerator.cs) · [Generazione dei laghi](../Assets/Editor/ForestTerrainGenerator.Water.cs)
 
 ## Coordinate e variazione
 
@@ -100,4 +100,4 @@ Alberi, erba, fiori, funghi e rocce riusano i modelli Pure Poly già nel progett
 
 ## Verifica nella mappa
 
-I tre laghi hanno superfici separate e il terreno resta asciutto lungo il tracciato del vecchio torrente, fuori dal lago originale. La NavMesh collega i 10 animali.
+Con il seed `2026` il generatore crea tre laghi con superfici separate, ognuno nella sua conca. Alla rigenerazione del 9 dicembre 2026 la NavMesh collega tutti i 12 animali della scena.
